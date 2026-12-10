@@ -7,7 +7,7 @@ import io
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -45,14 +45,32 @@ _ALIASES = {
 _REQUIRED_FIELDS = {"order_ref", "commission_status", "estimated_commission"}
 _ALL_FIELDS = set(_ALIASES)
 
+# Native "AffiliateCommissionReport_*.csv" export from the Shopee Affiliate web
+# dashboard (Indonesian). It has one row per order line, so the order ID alone
+# is not unique; amounts use a dot decimal separator with up to five decimals
+# and no thousands separator. Keys are normalized headers (see _header_key).
+_SHOPEE_AFFILIATE_SIGNATURE = {"idpemesanan", "komisibersihaffiliaterp", "statusprodukaffiliate"}
+_SHOPEE_AFFILIATE_COLUMNS = {
+    "order_ref": "idpemesanan",
+    "commission_status": "statusprodukaffiliate",
+    # Net of the MCN management fee: what the affiliate actually receives.
+    "estimated_commission": "komisibersihaffiliaterp",
+    "shop_product_id": "idbarang",
+    "order_date": "waktupemesanan",
+}
+# Shopee spells this header "Nama Barange"; accept the corrected form too.
+_SHOPEE_AFFILIATE_PRODUCT_NAME = ("namabarange", "namabarang")
+_SHOPEE_AFFILIATE_LINE_KEYS = ("idbarang", "idmodel", "idpromosi")
+# Line status meaning the commission is confirmed by Shopee.
+_SHOPEE_AFFILIATE_VALIDATED_STATUSES = {"selesai"}
+_CENT = Decimal("0.01")
+
 
 def _header_key(value: Any) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(value or "").strip().lower())
 
 
-def _resolve_columns(
-    headers: list[Any], mapping: dict[str, str] | None,
-) -> dict[str, int]:
+def _normalize_headers(headers: list[Any]) -> dict[str, int]:
     normalized_headers: dict[str, int] = {}
     for index, header in enumerate(headers):
         if header is None or not str(header).strip():
@@ -61,6 +79,32 @@ def _resolve_columns(
         if key in normalized_headers:
             raise ShopeeReportError("Report contains duplicate or ambiguous column headers.")
         normalized_headers[key] = index
+    return normalized_headers
+
+
+def _shopee_affiliate_layout(
+    normalized_headers: dict[str, int],
+) -> tuple[dict[str, int], tuple[int | None, ...]] | None:
+    """Return (columns, line-key columns) for a native Shopee Affiliate export."""
+    if not _SHOPEE_AFFILIATE_SIGNATURE.issubset(normalized_headers):
+        return None
+    columns = {
+        target: normalized_headers[key]
+        for target, key in _SHOPEE_AFFILIATE_COLUMNS.items()
+        if key in normalized_headers
+    }
+    for key in _SHOPEE_AFFILIATE_PRODUCT_NAME:
+        if key in normalized_headers:
+            columns["product_name"] = normalized_headers[key]
+            break
+    line_columns = tuple(normalized_headers.get(key) for key in _SHOPEE_AFFILIATE_LINE_KEYS)
+    return columns, line_columns
+
+
+def _resolve_columns(
+    headers: list[Any], mapping: dict[str, str] | None,
+) -> dict[str, int]:
+    normalized_headers = _normalize_headers(headers)
 
     resolved: dict[str, int] = {}
     if mapping is not None:
@@ -127,6 +171,25 @@ def _amount(value: Any, field: str, row_number: int, *, optional: bool = False) 
         result = Decimal(raw)
     except InvalidOperation as exc:
         raise ShopeeReportError(f"Row {row_number}: {field} is not a valid amount.") from exc
+    return _checked_amount(result, field, row_number)
+
+
+def _shopee_affiliate_amount(value: Any, field: str, row_number: int) -> Decimal:
+    """Parse a native-export amount: dot decimal, no thousands separator.
+
+    Shopee reports fractions of a rupiah (up to five decimals); they are rounded
+    half-up to the cent so the value fits numeric(14, 2).
+    """
+    raw = str(value).strip() if value is not None else ""
+    if not raw:
+        raise ShopeeReportError(f"Row {row_number}: {field} is required.")
+    if not re.fullmatch(r"-?\d+(\.\d+)?", raw):
+        raise ShopeeReportError(f"Row {row_number}: {field} is not a valid amount.")
+    result = Decimal(raw).quantize(_CENT, rounding=ROUND_HALF_UP)
+    return _checked_amount(result, field, row_number)
+
+
+def _checked_amount(result: Decimal, field: str, row_number: int) -> Decimal:
     if not result.is_finite():
         raise ShopeeReportError(f"Row {row_number}: {field} must be finite.")
     if result < 0:
@@ -218,7 +281,15 @@ def parse_commission_report(
         headers = list(next(source_rows))
     except StopIteration as exc:
         raise ShopeeReportError("Report has no header row.") from exc
-    columns = _resolve_columns(headers, column_mapping)
+    # An explicit mapping always wins; otherwise recognise the native export.
+    layout = (
+        _shopee_affiliate_layout(_normalize_headers(headers))
+        if column_mapping is None else None
+    )
+    if layout is not None:
+        columns, line_columns = layout
+    else:
+        columns, line_columns = _resolve_columns(headers, column_mapping), ()
 
     parsed: list[CommissionReportRow] = []
     seen_order_refs: set[str] = set()
@@ -230,6 +301,12 @@ def parse_commission_report(
         status = _text(_cell(row, columns.get("commission_status")))
         if not order_ref:
             raise ShopeeReportError(f"Row {row_number}: order_ref is required.")
+        if line_columns:
+            # One order can hold several lines (item, model, promotion), so the
+            # idempotency key is the order ID plus the line identity.
+            order_ref = "/".join(
+                [order_ref] + [_text(_cell(row, column)) or "-" for column in line_columns]
+            )
         if len(order_ref) > 150:
             raise ShopeeReportError(f"Row {row_number}: order_ref exceeds 150 characters.")
         if order_ref in seen_order_refs:
@@ -245,10 +322,27 @@ def parse_commission_report(
         currency = (_text(_cell(row, columns.get("currency"))) or "IDR").upper()
         if len(currency) != 3:
             raise ShopeeReportError(f"Row {row_number}: currency must be a 3-letter code.")
-        estimated_commission = _amount(
-            _cell(row, columns.get("estimated_commission")),
-            "estimated_commission", row_number,
-        )
+        if layout is not None:
+            estimated_commission = _shopee_affiliate_amount(
+                _cell(row, columns.get("estimated_commission")),
+                "estimated_commission", row_number,
+            )
+            # The export has no separate validated amount: a completed line is
+            # Shopee's confirmation of the commission.
+            validated_commission = (
+                estimated_commission
+                if status.strip().lower() in _SHOPEE_AFFILIATE_VALIDATED_STATUSES
+                else None
+            )
+        else:
+            estimated_commission = _amount(
+                _cell(row, columns.get("estimated_commission")),
+                "estimated_commission", row_number,
+            )
+            validated_commission = _amount(
+                _cell(row, columns.get("validated_commission")),
+                "validated_commission", row_number, optional=True,
+            )
         assert estimated_commission is not None
         parsed.append(
             CommissionReportRow(
@@ -256,10 +350,7 @@ def parse_commission_report(
                 order_ref=order_ref,
                 commission_status=status,
                 estimated_commission=estimated_commission,
-                validated_commission=_amount(
-                    _cell(row, columns.get("validated_commission")),
-                    "validated_commission", row_number, optional=True,
-                ),
+                validated_commission=validated_commission,
                 product_name=_text(_cell(row, columns.get("product_name"))),
                 shop_product_id=shop_product_id,
                 order_date=_order_date(_cell(row, columns.get("order_date")), row_number),

@@ -97,6 +97,83 @@ def test_parse_xlsx_first_worksheet():
     assert rows[0].order_date == date(2026, 12, 8)
 
 
+_NATIVE_HEADER = (
+    "ID Pemesanan,Status Pesanan,ID Barang,Nama Barange,ID Model,ID Promosi,"
+    "Waktu Pemesanan,Total Komisi per Pesanan(Rp),Komisi Bersih Affiliate (Rp),"
+    "Status Produk Affiliate\n"
+)
+
+
+def _native(*lines: str) -> bytes:
+    return (_NATIVE_HEADER + "".join(line + "\n" for line in lines)).encode("utf-8-sig")
+
+
+def test_native_shopee_export_keys_each_order_line():
+    content = _native(
+        "ORD9,Selesai,111,Masker,501,,2026-12-01 10:00:00,1000,900,Selesai",
+        "ORD9,Selesai,222,Holder,601,,2026-12-01 10:00:00,500,450,Selesai",
+        "ORD9,Selesai,222,Holder,601,77,2026-12-01 10:00:00,100,90,Selesai",
+    )
+
+    rows = parse_commission_report(content, "AffiliateCommissionReport.csv")
+
+    assert [row.order_ref for row in rows] == [
+        "ORD9/111/501/-", "ORD9/222/601/-", "ORD9/222/601/77",
+    ]
+    assert rows[0].shop_product_id == "111"
+    assert rows[0].product_name == "Masker"
+    assert rows[0].order_date == date(2026, 12, 1)
+
+
+def test_native_shopee_export_uses_net_commission_with_dot_decimals():
+    content = _native(
+        # "12.345" is twelve rupiah, not twelve thousand.
+        "A1,Selesai,1,P,1,,2026-12-01 10:00:00,13.717,12.345,Selesai",
+        "A2,Tertunda,1,P,1,,2026-12-01 10:00:00,4316.55,4316.54999,Tertunda",
+        "A3,Dibatalkan,1,P,1,,2026-12-01 10:00:00,0,0,Dibatalkan",
+    )
+
+    rows = parse_commission_report(content, "report.csv")
+
+    assert rows[0].estimated_commission == Decimal("12.35")
+    assert rows[0].validated_commission == Decimal("12.35")
+    assert rows[1].estimated_commission == Decimal("4316.55")
+    assert rows[1].validated_commission is None
+    assert rows[2].commission_status == "Dibatalkan"
+    assert rows[2].validated_commission is None
+
+
+def test_native_shopee_export_rejects_duplicate_lines_and_bad_amounts():
+    duplicate = _native(
+        "B1,Selesai,1,P,1,,2026-12-01 10:00:00,10,10,Selesai",
+        "B1,Selesai,1,P,1,,2026-12-01 10:00:00,10,10,Selesai",
+    )
+    with pytest.raises(ShopeeReportError, match="duplicate order_ref"):
+        parse_commission_report(duplicate, "report.csv")
+    for amount in ("1.234,5", "-5", "Rp 10"):
+        bad = _native(f"B2,Selesai,1,P,1,,2026-12-01 10:00:00,10,\"{amount}\",Selesai")
+        with pytest.raises(ShopeeReportError, match="Row 2"):
+            parse_commission_report(bad, "report.csv")
+
+
+def test_explicit_mapping_overrides_native_shopee_layout():
+    content = _native("C1,Selesai,1,P,1,,2026-12-01 10:00:00,10,9,Selesai")
+
+    rows = parse_commission_report(
+        content,
+        "report.csv",
+        column_mapping={
+            "order_ref": "ID Pemesanan",
+            "commission_status": "Status Pesanan",
+            "estimated_commission": "Total Komisi per Pesanan(Rp)",
+        },
+    )
+
+    assert rows[0].order_ref == "C1"
+    assert rows[0].estimated_commission == Decimal("10")
+    assert rows[0].validated_commission is None
+
+
 def test_commission_upsert_is_idempotent_and_preserves_product_mapping():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(
