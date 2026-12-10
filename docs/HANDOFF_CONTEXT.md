@@ -45,15 +45,16 @@ semua hal berikut dibuktikan:
   autentikasi Meta; token perlu diperbarui secara lokal. Pemeriksaan sebelumnya
   berhasil dengan nol campaign, dan pengguna mengonfirmasi akun memang belum
   memiliki campaign; jangan menganggap nol campaign sebagai kegagalan API.
-- Phase 3 — Affiliate Intelligence & Profit Engine: baru fondasi metrik biaya
-  iklan dan CLI laporan performa; mesin profit menunggu aturan atribusi.
+- Phase 3 — Affiliate Intelligence & Profit Engine: Profit Engine V1 dengan
+  atribusi per produk selesai (revenue, net profit, ROAS, break-even CPC,
+  rekomendasi scale/maintain/stop, CLI `profit_report`, `map-campaign`).
+  Menunggu validasi data nyata; lihat `spec/SPEC-profit-engine-v1.md`.
 - CLI menghasilkan JSON dari data performa yang sudah tersimpan; mendukung
   rentang tanggal, pengelompokan campaign/ad, dan filter campaign opsional.
 - CLI menargetkan `hermes_affiliate_staging`, memverifikasi nama database aktif,
   dan menggunakan transaksi PostgreSQL read-only. CLI tidak menghubungi Meta.
 - Parser impor Shopee CSV/XLSX dan layanan analytics telah tersedia.
-- Catatan verifikasi terakhir: `93 passed, 3 skipped` (2026-12-10, termasuk
-  simulasi CI tanpa `.env`); tes
+- Catatan verifikasi terakhir: `144 passed, 3 skipped` (2026-12-10); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 
@@ -69,8 +70,9 @@ semua hal berikut dibuktikan:
     tersebut lalu di-push. Isinya: `4747100` — baseline proyek (dulu `74b1e89`;
     isi tree identik), `6616ebf` — dokumen handoff ini, dan commit pembaruan
     bagian git ini.
-- Perubahan penutupan Phase 2 (2026-12-10) ada di working tree branch yang
-  sama dan **belum di-commit**; pengguna meminta konfirmasi sebelum commit.
+- Penutupan Phase 2 di-commit dan di-push (`0ad6a7c`..`09aacd5`). Profit
+  Engine Phase 3 dikerjakan di branch yang sama; commit selalu menunggu
+  konfirmasi pengguna.
 - Pull request `feature/phase3-analytics-report-cli` → `development` perlu
   dibuka oleh pengguna di GitHub (`gh` CLI tidak terpasang di mesin ini). Jangan
   merge secara otomatis.
@@ -113,6 +115,9 @@ semua hal berikut dibuktikan:
   performa harian; sudah diterapkan di staging menurut konteks sesi sebelumnya.
 - `spec/SPEC-performance-report-cli.md`: spesifikasi CLI Phase 3.
 - `spec/SPEC-staging-ingestion-cli.md`: spesifikasi CLI ingestion staging.
+- `src/affiliate_automation/analytics/profit.py`, `decisions.py`, dan
+  `profit_report.py`: Profit Engine V1; spesifikasi
+  `spec/SPEC-profit-engine-v1.md`.
 - `.github/workflows/tests.yml`: CI pytest tanpa secret/database.
 - `tasks/plan.md` dan `tasks/todo.md`: rencana dan daftar tugas Phase 3.
 
@@ -165,7 +170,7 @@ berdasarkan asumsi tanpa spesifikasi dan keputusan produk.
 | --- | --- | --- |
 | Phase 1 — Application Foundation | Konfigurasi, FastAPI, Pydantic Settings, PostgreSQL, model SQLAlchemy, logging terstruktur, keamanan secret, unit test, health check. | Selesai. Dependensi dipin; CI `Tests` tersedia. Pertahankan `ENABLE_META_WRITE=false`. |
 | Phase 2 — Database Readiness & Integrations | PostgreSQL staging, Alembic, Meta read-only, ingestion Meta/Shopee idempoten yang dibatasi ke staging, parser, pagination, integration test. | Kode selesai, termasuk CLI ingestion staging. Validasi operasional tertunda: token Meta terakhir ditolak, akun belum punya campaign, parser belum diuji dengan ekspor Shopee asli. |
-| Phase 3 — Affiliate Intelligence & Profit Engine | Kaitan kampanye↔produk dan biaya↔komisi; revenue, net profit, ROAS, break-even; analisis produk/kampanye; rekomendasi scale/maintain/stop dengan rule-based engine. | Baru fondasi metrik biaya iklan dan CLI laporan. Definisikan aturan atribusi sebelum memakai komisi untuk revenue/ROAS. |
+| Phase 3 — Affiliate Intelligence & Profit Engine | Kaitan kampanye↔produk dan biaya↔komisi; revenue, net profit, ROAS, break-even; analisis produk/kampanye; rekomendasi scale/maintain/stop dengan rule-based engine. | Profit Engine V1 (atribusi per produk) selesai dengan data tiruan. Menunggu validasi data nyata; atribusi per klik menunggu header ekspor Shopee. |
 | Phase 4 — Hermes Agent & MCP Integration | Agent ke API internal, MCP server dan tools baca kampanye/insights/komisi/profit/rekomendasi, scheduler, agent memory, execution logs. | Belum dimulai. Butuh API internal terautentikasi dan data Phase 3. |
 | Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | Belum dimulai; hanya tabel approval di skema. Butuh izin terpisah untuk Meta write. |
 | Phase 6 — Monitoring, Dashboard & Reporting | Dashboard afiliasi/Meta/Shopee/net profit, ranking produk, alert rugi dan budget, Grafana/Prometheus atau internal, laporan harian/mingguan. | Belum dimulai. |

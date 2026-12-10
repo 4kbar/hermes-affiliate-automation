@@ -1,5 +1,21 @@
 # Catatan Perubahan
 
+## 2026-12-10 — Profit Engine Phase 3 (V1, atribusi per produk)
+
+- Menambahkan `analytics/profit.py`: spend vs komisi per produk dan kampanye,
+  revenue tervalidasi/estimasi, net profit, ROAS, break-even CPC; pesanan batal
+  dikecualikan dan angka yang tidak dapat diatribusikan dilaporkan terpisah.
+- Menambahkan rule engine `analytics/decisions.py` (scale, maintain, stop,
+  insufficient_data) dengan ambang yang dapat dikonfigurasi; output berupa saran.
+- Menambahkan CLI hanya-baca `analytics/profit_report.py` yang memakai ulang
+  guard staging dan transaksi `READ ONLY` laporan performa.
+- Menambahkan `ingest_cli map-campaign` dan `shopee --create-products`, serta
+  helper guard staging bersama `services/staging_guard.py`.
+- Menambahkan bagian Laporan Progres di `ROADMAP.md`.
+- 47 tes baru; seluruh suite 144 lulus, 3 tes PostgreSQL opsional dilewati.
+  Tidak ada database, Meta Ads, atau Shopee yang diakses; tidak ada perubahan
+  skema.
+
 ## 2026-12-10 — Penutupan Phase 2 (bagian kode)
 
 - Upsert komisi Shopee kini menolak PostgreSQL selain

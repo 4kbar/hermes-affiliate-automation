@@ -10,6 +10,58 @@ Monitoring/Dashboard/Reporting, dan Controlled Live Pilot. Setiap fase baru
 memerlukan spesifikasi dengan tujuan, non-goals, acceptance criteria, risiko,
 dan bukti tes sebelum implementasi.
 
+## Laporan Progres
+
+Diperbarui setiap kali kode selesai diubah. Terakhir: 2026-12-10, Profit Engine V1
+Phase 3 selesai dengan data tiruan (profit, decision engine, CLI laporan profit,
+pemetaan kampanye ↔ produk). Seluruh suite: 144 lulus, 3 dilewati.
+
+**Cara hitung:** setiap butir roadmap bernilai 1 jika selesai dan terverifikasi
+(✅), 0,5 jika kodenya ada tetapi belum tervalidasi dengan data nyata atau
+cakupannya baru sebagian (🟡), dan 0 jika belum dikerjakan (⬜). Butir yang
+kebenarannya bergantung pada format data sumber atau aturan atribusi (misalnya
+revenue dan ROAS) tetap 🟡 sampai divalidasi dengan data nyata, meskipun sudah
+lulus tes dengan data tiruan. Persentase
+fase = nilai ÷ jumlah butir. Progres keseluruhan = total nilai ÷ total butir
+(71), sehingga setiap butir berbobot sama. Angka ini mengukur cakupan, bukan
+usaha atau waktu yang tersisa.
+
+| Fase | Nilai | Progres |
+| --- | --- | --- |
+| Phase 1 — Application Foundation | 9 / 9 | `██████████` 100% |
+| Phase 2 — Database Readiness & Integrations | 9 / 10 | `█████████░` 90% |
+| Phase 3 — Affiliate Intelligence & Profit Engine | 6,5 / 11 | `██████░░░░` 59% |
+| Phase 4 — Hermes Agent & MCP Integration | 0 / 9 | `░░░░░░░░░░` 0% |
+| Phase 5 — Approval & Ads Control Engine | 0 / 13 | `░░░░░░░░░░` 0% |
+| Phase 6 — Monitoring, Dashboard & Reporting | 0 / 10 | `░░░░░░░░░░` 0% |
+| Phase 7 — Controlled Live Pilot | 0 / 9 | `░░░░░░░░░░` 0% |
+| **Keseluruhan** | **24,5 / 71** | `███░░░░░░░` **35%** |
+
+<details>
+<summary>Rincian butir per fase</summary>
+
+**Phase 1** — ✅ struktur & konfigurasi · ✅ FastAPI · ✅ Pydantic Settings ·
+✅ koneksi PostgreSQL · ✅ model SQLAlchemy · ✅ structured logging ·
+✅ keamanan & secret · ✅ unit test + CI · ✅ health check
+
+**Phase 2** — ✅ PostgreSQL staging · ✅ Alembic migration · ✅ Meta API
+read-only · ✅ account/campaign/ad set/ads/insights · 🟡 ingestion Meta (belum
+dengan data nyata) · 🟡 parser Shopee (belum dengan ekspor asli) · ✅ ingestion
+komisi · ✅ upsert idempoten · ✅ pagination & error handling · ✅ integration
+test
+
+**Phase 3** — 🟡 kampanye ↔ produk (CLI `map-campaign` + katalog produk) ·
+🟡 biaya iklan ↔ komisi · ✅ ad spend · 🟡 commission revenue · 🟡 net profit ·
+🟡 ROAS/CPC/CPM/CTR · 🟡 break-even (break-even CPC) · 🟡 analisis produk ·
+🟡 analisis kampanye · 🟡 rekomendasi scale/maintain/stop (tampil di CLI
+laporan profit) · ✅ rule-based decision engine. Semua 🟡 menunggu validasi
+data nyata.
+
+**Phase 4–7** — belum dimulai; seluruh butir ⬜ (lihat bagian masing-masing
+fase di bawah).
+
+</details>
+
 ## Phase 1 — Application Foundation
 
 **Status: selesai.** FastAPI, Pydantic Settings, model SQLAlchemy, pemeriksaan
@@ -133,12 +185,10 @@ Sudah tersedia:
 
 Perlu definisi/persetujuan sebelum implementasi:
 
-- Atribusi pendapatan/ROAS dari baris komisi Shopee ke kampanye. Skema saat ini
-  tidak membuktikan bahwa sebuah komisi berasal dari kampanye tertentu;
-  pencocokan berdasarkan produk saja dapat mengatribusikan komisi ganda jika
-  beberapa kampanye mempromosikan produk yang sama. Tetapkan aturan kode
-  pelacakan/atribusi terlebih dahulu. Perubahan skema apa pun memerlukan
-  migration Alembic yang ditinjau.
+- Atribusi per klik. V1 memakai atribusi per produk dan menolak menghitung ROAS
+  per kampanye bila beberapa kampanye berbagi produk. Atribusi per klik
+  memerlukan kolom pelacakan (misalnya Sub ID) dari ekspor Shopee asli; perubahan
+  skema apa pun memerlukan migration Alembic yang ditinjau.
 - Eksposur API analytics/dashboard publik. API saat ini belum memiliki
   autentikasi aplikasi, sehingga akses kontrol yang disetujui harus dirancang
   sebelum endpoint performa mengekspos data akun.
@@ -146,10 +196,25 @@ Perlu definisi/persetujuan sebelum implementasi:
   yang dapat dijelaskan, dan kontrol persetujuan. Rekomendasi akan tetap
   bersifat saran dan hanya-baca.
 
-Belum ada: pengisian `ad_campaigns.product_id` dan
-`affiliate_links.tracking_code`, pembacaan kolom pelacakan dari laporan Shopee,
-commission revenue, net profit, ROAS, break-even, analisis produk, dan
-decision engine.
+Profit Engine V1 (2026-12-10, spesifikasi
+[SPEC-profit-engine-v1.md](../spec/SPEC-profit-engine-v1.md)):
+
+- `analytics/profit.py`: atribusi per produk; spend, commission revenue
+  (tervalidasi lalu estimasi), net profit, ROAS, break-even CPC, CTR/CPC/CPM per
+  produk dan kampanye; pesanan batal dikecualikan; spend tanpa produk, komisi
+  tanpa produk, dan revenue produk tanpa kampanye dilaporkan terpisah.
+- `analytics/decisions.py`: rule engine scale/maintain/stop/insufficient_data
+  dengan ambang yang dapat dikonfigurasi; output berupa saran beserta alasan
+  dan bukti angka.
+- `analytics/profit_report.py`: CLI JSON hanya-baca untuk staging yang memakai
+  ulang guard laporan performa.
+- `ingest_cli map-campaign` dan `shopee --create-products`: pemetaan kampanye
+  ke produk dan katalog produk, dry-run default.
+- 47 tes baru; uji mutasi atas 11 aturan inti seluruhnya tertangkap.
+
+Masih terbuka: validasi dengan data nyata, daftar status batal sesuai ekspor
+Shopee asli, atribusi per klik/Sub ID (`affiliate_links.tracking_code` belum
+dipakai), dan biaya selain iklan dalam net profit.
 
 ## Phase 4 — Hermes Agent & MCP Integration
 

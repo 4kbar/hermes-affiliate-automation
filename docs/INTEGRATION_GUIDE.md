@@ -160,3 +160,64 @@ sebelum query analytics. Pesan error database tidak menampilkan detail
 exception atau URL koneksi. Exit code `0` berarti laporan berhasil (termasuk
 hasil kosong), `1` berarti kegagalan database/konfigurasi, dan `2` berarti
 filter atau guard keamanan ditolak.
+
+## Profit Engine Phase 3 (V1)
+
+Spesifikasi: [SPEC-profit-engine-v1.md](../spec/SPEC-profit-engine-v1.md).
+Atribusi V1 adalah **per produk**: biaya seluruh kampanye sebuah produk
+dibandingkan dengan seluruh komisi produk tersebut pada periode yang sama.
+
+Alur kerja operator (setiap langkah tulis berjalan dry-run dulu; tambahkan
+`--commit` hanya setelah hasil dry-run diperiksa dan disetujui):
+
+```powershell
+# 1. Data biaya iklan dari Meta (hanya-baca ke Meta, tulis ke staging)
+.venv\Scripts\python.exe -m src.affiliate_automation.services.ingest_cli meta --level campaign --commit
+
+# 2. Komisi Shopee + katalog produk dari laporan yang sama
+.venv\Scripts\python.exe -m src.affiliate_automation.services.ingest_cli shopee --file laporan.csv --create-products --commit
+
+# 3. Petakan setiap kampanye ke produk yang dipromosikannya
+.venv\Scripts\python.exe -m src.affiliate_automation.services.ingest_cli map-campaign --campaign-id 1200000000000 --shop-product-id 123456 --commit
+
+# 4. Laporan profit + rekomendasi (hanya-baca)
+.venv\Scripts\python.exe -m src.affiliate_automation.analytics.profit_report --start-date 2026-12-01 --end-date 2026-12-09
+```
+
+`map-campaign --clear` menghapus pemetaan sebuah kampanye. Laporan profit
+memakai guard staging, pemeriksaan `current_database()`, dan transaksi
+`READ ONLY` yang sama dengan laporan performa, serta tidak menghubungi Meta.
+
+Isi laporan:
+
+- `products`: per produk — spend, impresi, klik, CTR, CPC, CPM, `revenue`
+  (komisi tervalidasi bila ada, selain itu estimasi; dipisah menjadi
+  `revenue_validated` dan `revenue_estimated`), `orders`, `net_profit`
+  (revenue − spend), `roas` (revenue ÷ spend), `break_even_cpc` (revenue ÷
+  klik: CPC maksimum agar tidak rugi pada tingkat konversi saat ini),
+  `attribution`, dan `recommendation`.
+- `campaigns`: kampanye yang menjadi satu-satunya promotor produknya mewarisi
+  revenue dan rekomendasi produk; kampanye yang berbagi produk
+  (`shared_product`) atau belum dipetakan (`unmapped`) hanya menampilkan biaya.
+- `totals`: hanya produk yang diiklankan. Revenue produk tanpa kampanye
+  dilaporkan terpisah di `products_without_campaign`, sehingga tidak menaikkan
+  ROAS iklan.
+- `unmapped_campaigns`, `unattributed_commissions`, `excluded` (pesanan batal
+  dan komisi tanpa tanggal): angka yang tidak dapat diatribusikan tetap terlihat.
+- `decision_rules` dan `notes`: ambang yang dipakai dan batasan atribusi.
+
+Rekomendasi bersifat **saran** dan tidak pernah mengubah iklan:
+
+| Keputusan | Aturan default |
+| --- | --- |
+| `insufficient_data` | kurang dari 3 hari ber-spend atau total spend < Rp150.000 |
+| `stop` | ROAS periode < 1,0 |
+| `scale` | ROAS harian ≥ 1,5 pada 3 hari ber-spend terakhir yang berurutan |
+| `maintain` | selain itu |
+
+Ambang dapat diubah per eksekusi dengan `--min-spend-days`,
+`--min-total-spend`, `--stop-roas-below`, `--scale-roas-at-least`, dan
+`--scale-consecutive-days`. `--include-daily` menambahkan deret harian.
+Status komisi batal yang dikenali (`cancelled`, `canceled`, `batal`,
+`dibatalkan`, `invalid`, `rejected`, `void`) perlu dicocokkan dengan ekspor
+Shopee asli.

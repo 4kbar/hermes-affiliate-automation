@@ -26,8 +26,12 @@ dijalankan, lalu file dipulihkan dari salinannya. Setiap guard berikut harus
 membuat tes gagal: transaksi read-only dan cek `current_database()` di CLI
 laporan; guard staging di ingestion Meta (kampanye dan iklan), upsert komisi
 Shopee, dan CLI ingestion; dry-run yang selalu rollback; batas halaman dan cek
-cursor berulang pada pagination; penolakan `ENABLE_META_WRITE=true`; serta
-penghapusan URL paging yang dapat memuat kredensial.
+cursor berulang pada pagination; penolakan `ENABLE_META_WRITE=true`;
+penghapusan URL paging yang dapat memuat kredensial; serta aturan profit engine
+(pengecualian pesanan batal, total tanpa revenue organik, tanpa baris tingkat
+iklan, ROAS kampanye bersama, mata uang campuran, prioritas komisi
+tervalidasi, ambang stop, syarat hari berurutan untuk scale, dan guard staging
+bersama).
 
 Tes integrasi PostgreSQL opsional di `test_meta_ingestion_postgres.py`
 menggunakan `HERMES_TEST_DATABASE_URL` dan memerlukan cluster PostgreSQL lokal
@@ -36,7 +40,7 @@ sementara pada port selain 5432, dengan database bernama
 cluster yang dikonfigurasi. Tanpa variabel tersebut, pytest melewati tes ini.
 Jangan arahkan variabel tersebut ke staging atau production.
 
-Seluruh rangkaian terakhir lulus dengan 93 tes; tiga tes integrasi PostgreSQL
+Seluruh rangkaian terakhir lulus dengan 144 tes; tiga tes integrasi PostgreSQL
 opsional dilewati secara default. Ketiga tes integrasi pernah dijalankan
 terpisah terhadap cluster PostgreSQL 17 sementara (sebelum perubahan penutupan
 Phase 2; belum dijalankan ulang). Database staging dan production tidak
