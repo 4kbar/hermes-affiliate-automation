@@ -197,3 +197,37 @@ def test_meta_ingestion_rejects_invalid_metric_rows_before_writes(invalid_insigh
     with pytest.raises(MetaIngestionError):
         asyncio.run(sync_meta_campaign_insights(session, client))
     assert session.statements == []
+
+
+def test_meta_ad_ingestion_refuses_non_staging_database_before_api_call():
+    from src.affiliate_automation.services.meta_ingestion import sync_meta_ad_insights
+
+    class ExplodingClient(FakeMetaClient):
+        async def get_account(self):
+            raise AssertionError("Meta must not be called for a non-staging target")
+
+    session = FakeSession(database="hermes_affiliate")
+
+    with pytest.raises(MetaIngestionError, match="restricted to hermes_affiliate_staging"):
+        asyncio.run(sync_meta_ad_insights(session, ExplodingClient()))
+    assert session.statements == []
+
+
+def test_meta_pagination_stops_after_page_limit():
+    from src.affiliate_automation.meta.client import MetaResponseError, collect_pages
+
+    calls = []
+
+    async def endless_fetch(limit, after):
+        calls.append(after)
+        if len(calls) > 1001:
+            raise AssertionError("pagination limit was not enforced")
+        return {"data": [], "paging": {"has_more": True, "cursors": {"after": f"c{len(calls)}"}}}
+
+    with pytest.raises(MetaResponseError, match="exceeded the 3-page limit"):
+        asyncio.run(collect_pages(endless_fetch, max_pages=3))
+    assert len(calls) == 3
+
+    calls.clear()
+    with pytest.raises(MetaIngestionError, match="page limit"):
+        asyncio.run(_all_pages(endless_fetch))

@@ -22,19 +22,24 @@ def upsert_commission_report(
     """Insert/update commission rows, leaving transaction control to the caller.
 
     `order_ref` is the idempotency key. Product rows are linked when a report
-    product ID matches `affiliate_products.shop_product_id`. This service does
-    not commit; the caller owns commit/rollback boundaries.
+    product ID matches `affiliate_products.shop_product_id`. PostgreSQL writes
+    are restricted to `hermes_affiliate_staging`; SQLite is allowed for tests.
+    This service does not commit; the caller owns commit/rollback boundaries.
     """
-    if not rows:
-        return 0
     bind = session.get_bind()
     dialect = bind.dialect.name
     if dialect == "postgresql":
+        if bind.url.database != "hermes_affiliate_staging":
+            raise ShopeeIngestionError(
+                "Commission upsert is restricted to hermes_affiliate_staging."
+            )
         insert = postgres_insert
     elif dialect == "sqlite":
         insert = sqlite_insert
     else:
         raise ShopeeIngestionError("Commission upsert requires PostgreSQL or SQLite.")
+    if not rows:
+        return 0
 
     product_ids = {row.shop_product_id for row in rows if row.shop_product_id}
     product_map: dict[str, int] = {}

@@ -13,7 +13,7 @@ from sqlalchemy import func, literal_column
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.orm import Session
 
-from src.affiliate_automation.meta.client import MetaClient
+from src.affiliate_automation.meta.client import MetaClient, MetaResponseError, collect_pages
 from src.affiliate_automation.models import AdCampaign, AdPerformance
 
 
@@ -50,31 +50,10 @@ def _nonnegative_int(value: Any, field: str) -> int:
 
 
 async def _all_pages(fetch: Callable[..., Awaitable[dict]]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    cursor: str | None = None
-    seen_cursors: set[str] = set()
-    while True:
-        page = await fetch(limit=100, after=cursor)
-        if not isinstance(page, dict):
-            raise MetaIngestionError("Meta returned an invalid page response")
-        data = page.get("data")
-        if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
-            raise MetaIngestionError("Meta returned an invalid data page")
-        rows.extend(data)
-        paging = page.get("paging") or {}
-        if not isinstance(paging, dict):
-            raise MetaIngestionError("Meta returned invalid pagination metadata")
-        has_more = bool(paging.get("has_more"))
-        cursors = paging.get("cursors") or {}
-        if not isinstance(cursors, dict):
-            raise MetaIngestionError("Meta returned invalid pagination cursors")
-        next_cursor = cursors.get("after") if has_more else None
-        if not has_more:
-            return rows
-        if not isinstance(next_cursor, str) or not next_cursor.strip() or next_cursor in seen_cursors:
-            raise MetaIngestionError("Meta pagination cursor is invalid or repeated")
-        seen_cursors.add(next_cursor)
-        cursor = next_cursor
+    try:
+        return await collect_pages(fetch)
+    except MetaResponseError as exc:
+        raise MetaIngestionError(str(exc)) from exc
 
 
 def _campaign_values(row: dict[str, Any], currency: str) -> dict[str, Any]:

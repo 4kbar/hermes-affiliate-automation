@@ -141,7 +141,10 @@ def test_commission_upsert_compiles_postgresql_conflict_target():
     from src.affiliate_automation.shopee.importer import CommissionReportRow
 
     class CompileOnlySession:
-        bind = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+        bind = SimpleNamespace(
+            dialect=SimpleNamespace(name="postgresql"),
+            url=SimpleNamespace(database="hermes_affiliate_staging"),
+        )
 
         def __init__(self):
             self.compiled = []
@@ -163,3 +166,38 @@ def test_commission_upsert_compiles_postgresql_conflict_target():
     assert upsert_commission_report(session, [row]) == 1
     assert len(session.compiled) == 1
     assert "ON CONFLICT (order_ref) DO UPDATE" in session.compiled[0]
+
+
+@pytest.mark.parametrize("database", ["hermes_affiliate", "postgres", None])
+def test_commission_upsert_refuses_non_staging_postgresql_before_writing(database):
+    from src.affiliate_automation.services.shopee_ingestion import ShopeeIngestionError
+    from src.affiliate_automation.shopee.importer import CommissionReportRow
+
+    class RecordingSession:
+        bind = SimpleNamespace(
+            dialect=SimpleNamespace(name="postgresql"),
+            url=SimpleNamespace(database=database),
+        )
+
+        def __init__(self):
+            self.statements = []
+
+        def get_bind(self):
+            return self.bind
+
+        def execute(self, statement):
+            self.statements.append(statement)
+
+    session = RecordingSession()
+    row = CommissionReportRow(
+        row_number=2,
+        order_ref="ORD-PROD",
+        commission_status="estimated",
+        estimated_commission=Decimal("20.00"),
+    )
+
+    with pytest.raises(ShopeeIngestionError, match="restricted to hermes_affiliate_staging"):
+        upsert_commission_report(session, [row])
+    with pytest.raises(ShopeeIngestionError, match="restricted to hermes_affiliate_staging"):
+        upsert_commission_report(session, [])
+    assert session.statements == []

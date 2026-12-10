@@ -17,6 +17,7 @@ from src.affiliate_automation.meta.client import (
     MetaPermissionError,
     MetaRateLimitError,
     MetaResponseError,
+    collect_pages,
 )
 
 
@@ -87,32 +88,6 @@ async def _probe(operation: Callable[[], Awaitable[Any]]) -> dict[str, Any]:
         return {"status": "error", "error": _safe_error(exc)}
 
 
-async def _collect_pages(fetch: Callable[..., Awaitable[dict]]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    cursor: str | None = None
-    seen: set[str] = set()
-    for _ in range(1000):
-        page = await fetch(limit=100, after=cursor)
-        if not isinstance(page, dict):
-            raise MetaResponseError("Meta returned an invalid page")
-        data = page.get("data")
-        if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
-            raise MetaResponseError("Meta returned an invalid data collection")
-        rows.extend(data)
-        paging = page.get("paging") or {}
-        if not isinstance(paging, dict):
-            raise MetaResponseError("Meta returned invalid pagination metadata")
-        if not paging.get("has_more"):
-            return rows
-        cursors = paging.get("cursors") or {}
-        next_cursor = cursors.get("after") if isinstance(cursors, dict) else None
-        if not isinstance(next_cursor, str) or not next_cursor.strip() or next_cursor in seen:
-            raise MetaResponseError("Meta returned an invalid pagination cursor")
-        seen.add(next_cursor)
-        cursor = next_cursor
-    raise MetaResponseError("Meta pagination exceeded the 1000-page readiness limit")
-
-
 def _successful_data(probe: dict[str, Any]) -> Any:
     return probe.get("data") if probe.get("status") == "ok" else None
 
@@ -124,9 +99,9 @@ async def build_meta_readiness_report(
     meta = client or MetaClient()
     probes: dict[str, dict[str, Any]] = {}
     probes["account"] = await _probe(meta.get_account)
-    probes["campaigns"] = await _probe(lambda: _collect_pages(meta.list_campaigns))
-    probes["ad_sets"] = await _probe(lambda: _collect_pages(meta.list_ad_sets))
-    probes["ads"] = await _probe(lambda: _collect_pages(meta.list_ads))
+    probes["campaigns"] = await _probe(lambda: collect_pages(meta.list_campaigns))
+    probes["ad_sets"] = await _probe(lambda: collect_pages(meta.list_ad_sets))
+    probes["ads"] = await _probe(lambda: collect_pages(meta.list_ads))
     probes["account_insights"] = await _probe(lambda: meta.get_insights(limit=1))
     probes["permissions"] = await _probe(meta.get_permissions)
 

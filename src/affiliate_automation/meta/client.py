@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -27,6 +28,45 @@ class MetaAuthenticationError(RuntimeError):
 
 class MetaPermissionError(RuntimeError):
     """Raised when Meta reports that required read access is missing."""
+
+
+MAX_PAGES = 1000
+
+
+async def collect_pages(
+    fetch: Callable[..., Awaitable[dict]],
+    *,
+    max_pages: int = MAX_PAGES,
+) -> list[dict[str, Any]]:
+    """Follow ``after`` cursors until Meta reports no more pages.
+
+    Raises ``MetaResponseError`` for malformed pages, a missing or repeated
+    cursor, or more than ``max_pages`` pages, so a misbehaving API cannot keep
+    the caller looping forever.
+    """
+    rows: list[dict[str, Any]] = []
+    cursor: str | None = None
+    seen: set[str] = set()
+    for _ in range(max_pages):
+        page = await fetch(limit=MetaClient.MAX_PAGE_SIZE, after=cursor)
+        if not isinstance(page, dict):
+            raise MetaResponseError("Meta returned an invalid page response")
+        data = page.get("data")
+        if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
+            raise MetaResponseError("Meta returned an invalid data page")
+        rows.extend(data)
+        paging = page.get("paging") or {}
+        if not isinstance(paging, dict):
+            raise MetaResponseError("Meta returned invalid pagination metadata")
+        if not paging.get("has_more"):
+            return rows
+        cursors = paging.get("cursors") or {}
+        next_cursor = cursors.get("after") if isinstance(cursors, dict) else None
+        if not isinstance(next_cursor, str) or not next_cursor.strip() or next_cursor in seen:
+            raise MetaResponseError("Meta pagination cursor is invalid or repeated")
+        seen.add(next_cursor)
+        cursor = next_cursor
+    raise MetaResponseError(f"Meta pagination exceeded the {max_pages}-page limit")
 
 
 class MetaClient:
