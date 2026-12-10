@@ -14,6 +14,14 @@ class Settings(BaseSettings):
     meta_access_token: SecretStr = SecretStr("")
     enable_meta_write: bool = False
 
+    # Ads control policy (Phase 5). Defaults match the Rp50.000/day pilot.
+    ads_max_campaign_daily_budget: int = Field(default=50000, ge=1)
+    ads_max_account_daily_budget: int = Field(default=50000, ge=1)
+    ads_min_daily_budget: int = Field(default=10000, ge=1)
+    ads_max_budget_increase_pct: int = Field(default=20, ge=0, le=100)
+    ads_approval_ttl_hours: int = Field(default=24, ge=1, le=168)
+    ads_kill_switch_path: str = "control/kill_switch.json"
+
     db_user: str = ""
     db_password: SecretStr = SecretStr("")
     db_host: str = "127.0.0.1"
