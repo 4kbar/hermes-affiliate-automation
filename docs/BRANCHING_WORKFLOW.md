@@ -22,12 +22,12 @@ Atur branch default menjadi `main`, lalu buat ruleset untuk `development` dan `m
 
 - Wajibkan pull request sebelum penggabungan.
 - Jumlah approval yang diwajibkan saat ini adalah 0 karena belum ada reviewer lain. Tinjau perubahan secara manual sebelum merge.
-- Wajibkan pemeriksaan status yang tersedia, termasuk workflow `Branch policy`, setelah workflow tersebut sudah berjalan di GitHub.
+- Wajibkan pemeriksaan status `Branch policy` dan `Tests` setelah kedua workflow tersebut sudah berjalan di GitHub; pilih nama check persis seperti yang muncul pada pull request.
 - Blokir force push dan penghapusan branch.
 - Batasi bypass aturan dan berikan hanya jika benar-benar diperlukan.
 - Untuk `main`, izinkan rilis hanya dari `development`; workflow `Branch policy` menolak branch sumber lain.
 
-Workflow `Branch policy` hanya memvalidasi pasangan branch sumber dan tujuan; workflow tersebut belum menjalankan tes aplikasi. Tambahkan workflow CI untuk tes sebelum menjadikan hasil tes sebagai pemeriksaan wajib.
+Workflow `Branch policy` hanya memvalidasi pasangan branch sumber dan tujuan. Workflow `Tests` menjalankan pytest tanpa secret maupun database (lihat [TESTING.md](TESTING.md)).
 
 Ruleset dan perlindungan branch berlaku di GitHub dan tidak dapat diaktifkan hanya dengan menambahkan file ke repository. Buka **Settings → Rules → Rulesets** (atau **Branches** pada tampilan GitHub yang lebih lama) untuk mengaturnya.
 

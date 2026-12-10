@@ -1,5 +1,24 @@
 # Catatan Perubahan
 
+## 2026-12-10 — Penutupan Phase 2 (bagian kode)
+
+- Upsert komisi Shopee kini menolak PostgreSQL selain
+  `hermes_affiliate_staging` sebelum menulis apa pun; SQLite tetap diizinkan
+  untuk tes.
+- Pagination Meta disatukan menjadi satu helper `collect_pages` di
+  `meta/client.py` dengan batas 1000 halaman, dipakai oleh ingestion dan CLI
+  kesiapan. Sebelumnya loop ingestion tidak memiliki batas.
+- Menambahkan tes untuk guard staging ingestion iklan Meta yang sebelumnya
+  tidak teruji, guard staging Shopee, dan batas halaman.
+- Menambahkan CLI ingestion staging (`services/ingest_cli.py`) dengan dry-run
+  sebagai default, `--commit` eksplisit, guard staging berlapis termasuk
+  `current_database()`, validasi file Shopee sebelum koneksi, dan pesan error
+  aman. 17 tes baru.
+- Menambahkan workflow CI `Tests` yang menjalankan pytest tanpa secret/database
+  dan mem-pin seluruh dependensi di `requirements.txt`.
+- Seluruh suite: 93 lulus, 3 tes PostgreSQL opsional dilewati. Tidak ada
+  database, Meta Ads, atau Shopee yang diakses.
+
 ## 2026-12-10 — CLI Laporan Performa Staging
 
 - Menambahkan CLI lokal JSON untuk agregasi performa kampanye/iklan dengan

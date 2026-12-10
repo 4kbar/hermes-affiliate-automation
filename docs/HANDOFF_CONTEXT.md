@@ -37,19 +37,23 @@ semua hal berikut dibuktikan:
 
 ## Kondisi Terakhir
 
-- Phase 1 — Foundation Hardening: selesai menurut catatan proyek.
-- Phase 2 — Meta Account & Campaign Readiness: pemeriksaan read-only dan
-  layanan ingestion tersedia. Pada pemeriksaan terdahulu, endpoint account
-  berhasil tetapi campaign berjumlah nol. Pengguna mengonfirmasi akun memang
-  belum memiliki campaign; jangan menganggap ini sebagai kegagalan API.
-- Phase 3 — fondasi analitik dan CLI laporan performa tersedia; ruang lingkup
-  analitik bisnis Phase 3 belum seluruhnya selesai.
+- Phase 1 — Application Foundation: selesai; dependensi kini dipin dan CI
+  `Tests` menjalankan pytest.
+- Phase 2 — Database Readiness & Integrations: bagian kode ditutup pada
+  2026-12-10 (guard staging Shopee, pagination berbatas, CLI ingestion staging
+  dengan dry-run default). Pemeriksaan read-only **terbaru** ditolak
+  autentikasi Meta; token perlu diperbarui secara lokal. Pemeriksaan sebelumnya
+  berhasil dengan nol campaign, dan pengguna mengonfirmasi akun memang belum
+  memiliki campaign; jangan menganggap nol campaign sebagai kegagalan API.
+- Phase 3 — Affiliate Intelligence & Profit Engine: baru fondasi metrik biaya
+  iklan dan CLI laporan performa; mesin profit menunggu aturan atribusi.
 - CLI menghasilkan JSON dari data performa yang sudah tersimpan; mendukung
   rentang tanggal, pengelompokan campaign/ad, dan filter campaign opsional.
 - CLI menargetkan `hermes_affiliate_staging`, memverifikasi nama database aktif,
   dan menggunakan transaksi PostgreSQL read-only. CLI tidak menghubungi Meta.
 - Parser impor Shopee CSV/XLSX dan layanan analytics telah tersedia.
-- Catatan verifikasi terakhir sebelum commit: `71 passed, 3 skipped`; tes
+- Catatan verifikasi terakhir: `93 passed, 3 skipped` (2026-12-10, termasuk
+  simulasi CI tanpa `.env`); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 
@@ -65,6 +69,8 @@ semua hal berikut dibuktikan:
     tersebut lalu di-push. Isinya: `4747100` — baseline proyek (dulu `74b1e89`;
     isi tree identik), `6616ebf` — dokumen handoff ini, dan commit pembaruan
     bagian git ini.
+- Perubahan penutupan Phase 2 (2026-12-10) ada di working tree branch yang
+  sama dan **belum di-commit**; pengguna meminta konfirmasi sebelum commit.
 - Pull request `feature/phase3-analytics-report-cli` → `development` perlu
   dibuka oleh pengguna di GitHub (`gh` CLI tidak terpasang di mesin ini). Jangan
   merge secara otomatis.
@@ -97,6 +103,8 @@ semua hal berikut dibuktikan:
 - `src/affiliate_automation/meta/readiness.py`: pemeriksaan readiness akun dan
   resource Meta.
 - `src/affiliate_automation/services/meta_ingestion.py`: ingestion Meta.
+- `src/affiliate_automation/services/ingest_cli.py`: CLI ingestion staging
+  Meta/Shopee; dry-run default, `--commit` eksplisit.
 - `src/affiliate_automation/analytics/performance.py`: agregasi metrik performa.
 - `src/affiliate_automation/analytics/report.py`: CLI laporan staging read-only.
 - `src/affiliate_automation/shopee/importer.py` dan
@@ -104,6 +112,8 @@ semua hal berikut dibuktikan:
 - `migrations/versions/0001_daily_performance_identity.py`: migration identitas
   performa harian; sudah diterapkan di staging menurut konteks sesi sebelumnya.
 - `spec/SPEC-performance-report-cli.md`: spesifikasi CLI Phase 3.
+- `spec/SPEC-staging-ingestion-cli.md`: spesifikasi CLI ingestion staging.
+- `.github/workflows/tests.yml`: CI pytest tanpa secret/database.
 - `tasks/plan.md` dan `tasks/todo.md`: rencana dan daftar tugas Phase 3.
 
 ## Perintah Pengembangan
@@ -132,13 +142,16 @@ yang dapat mengungkap kredensial.
 
 1. Selesai: riwayat remote diperiksa dan branch di-push (lihat bagian
    Repository dan Git).
-2. Buka PR branch fitur ke `development`. Setelah workflow `Branch policy`
-   berjalan, pilih nama check-nya sebagai required status check; jangan
+2. Buka PR branch fitur ke `development`. Setelah workflow `Branch policy` dan
+   `Tests` berjalan, pilih nama check-nya sebagai required status check; jangan
    menebak nama check sebelum workflow menjalankannya.
-3. Lakukan code review atas baseline dan pastikan seluruh test masih lulus.
-4. Tambahkan workflow CI yang menjalankan pytest agar hasil tes dapat dijadikan
-   pemeriksaan wajib.
-5. Pilih dan spesifikasikan pekerjaan berikutnya berdasarkan roadmap di bawah;
+3. Selesai: code review baseline; temuan guard staging Shopee, guard ingestion
+   iklan yang tidak teruji, dan pagination tanpa batas sudah diperbaiki.
+4. Selesai: workflow CI `Tests` dan pin dependensi.
+5. Validasi operasional Phase 2: perbarui token Meta, jalankan CLI kesiapan,
+   lalu CLI ingestion dalam dry-run; uji parser dengan ekspor Shopee asli.
+   `--commit` ke staging hanya setelah disetujui.
+6. Pilih dan spesifikasikan pekerjaan berikutnya berdasarkan roadmap di bawah;
    jangan mengasumsikan detail fase yang belum ditetapkan.
 
 ## Peta Jalan sampai Penyelesaian
@@ -150,10 +163,13 @@ berdasarkan asumsi tanpa spesifikasi dan keputusan produk.
 
 | Fase | Cakupan yang tercatat | Status/kriteria untuk handoff |
 | --- | --- | --- |
-| Phase 1 — Foundation Hardening | Konfigurasi, keamanan credential, logging, model PostgreSQL, health check, migration tooling, dan tes dasar. | Selesai menurut roadmap. Pertahankan `ENABLE_META_WRITE=false`. |
-| Phase 2 — Meta Account & Campaign Readiness | Kesiapan Meta read-only, PostgreSQL staging, ingestion Meta/Shopee yang idempoten dan dibatasi ke staging, parser, serta validasi integrasi. | Implementasi selesai; pemeriksaan langsung terakhir mengalami penolakan autentikasi Meta. Perbarui credential secara lokal dan verifikasi ulang. Akun sebelumnya kosong; campaign tidak perlu dibuat untuk menutup implementasi. |
-| Phase 3 — Analytics & Intelligence | Service metrik performa dan CLI JSON staging read-only tersedia. Atribusi komisi/ROAS, antarmuka terautentikasi, serta rekomendasi belum disepakati/diimplementasikan. | Sedang berlangsung pada tingkat roadmap; CLI V1 selesai. Definisikan aturan atribusi sebelum memakai komisi untuk ROAS. |
-| Phase 4–8 — Approval, Meta change workflows, monitoring, production scaling | Roadmap hanya menyebut tema umum kontrol persetujuan, alur perubahan Meta, monitoring, dan penskalaan production. | Belum dipecah menjadi spesifikasi atau acceptance criteria. Tentukan urutan, batas write, kontrol, deployment, dan kriteria keberhasilan bersama pengguna sebelum implementasi. |
+| Phase 1 — Application Foundation | Konfigurasi, FastAPI, Pydantic Settings, PostgreSQL, model SQLAlchemy, logging terstruktur, keamanan secret, unit test, health check. | Selesai. Dependensi dipin; CI `Tests` tersedia. Pertahankan `ENABLE_META_WRITE=false`. |
+| Phase 2 — Database Readiness & Integrations | PostgreSQL staging, Alembic, Meta read-only, ingestion Meta/Shopee idempoten yang dibatasi ke staging, parser, pagination, integration test. | Kode selesai, termasuk CLI ingestion staging. Validasi operasional tertunda: token Meta terakhir ditolak, akun belum punya campaign, parser belum diuji dengan ekspor Shopee asli. |
+| Phase 3 — Affiliate Intelligence & Profit Engine | Kaitan kampanye↔produk dan biaya↔komisi; revenue, net profit, ROAS, break-even; analisis produk/kampanye; rekomendasi scale/maintain/stop dengan rule-based engine. | Baru fondasi metrik biaya iklan dan CLI laporan. Definisikan aturan atribusi sebelum memakai komisi untuk revenue/ROAS. |
+| Phase 4 — Hermes Agent & MCP Integration | Agent ke API internal, MCP server dan tools baca kampanye/insights/komisi/profit/rekomendasi, scheduler, agent memory, execution logs. | Belum dimulai. Butuh API internal terautentikasi dan data Phase 3. |
+| Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | Belum dimulai; hanya tabel approval di skema. Butuh izin terpisah untuk Meta write. |
+| Phase 6 — Monitoring, Dashboard & Reporting | Dashboard afiliasi/Meta/Shopee/net profit, ranking produk, alert rugi dan budget, Grafana/Prometheus atau internal, laporan harian/mingguan. | Belum dimulai. |
+| Phase 7 — Controlled Live Pilot | Satu produk, kreatif milik sendiri/berizin, Rp50.000/hari, approval manual, monitoring harian, validasi komisi, evaluasi profit, uji pause/stop. | Belum dimulai; bergantung pada Phase 3, 5, dan 6. |
 
 ### Urutan kerja yang disarankan
 

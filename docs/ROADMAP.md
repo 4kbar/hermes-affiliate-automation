@@ -3,13 +3,20 @@
 Diperbarui 2026-12-10. Status mencerminkan kode yang telah diperiksa dan
 validasi yang tercatat, bukan asumsi bahwa sebuah perintah berhasil.
 
-## Phase 1 — Fondasi
+Roadmap terdiri atas tujuh fase yang ditetapkan pemilik proyek: Application
+Foundation, Database Readiness & Integrations, Affiliate Intelligence & Profit
+Engine, Hermes Agent & MCP Integration, Approval & Ads Control Engine,
+Monitoring/Dashboard/Reporting, dan Controlled Live Pilot. Setiap fase baru
+memerlukan spesifikasi dengan tujuan, non-goals, acceptance criteria, risiko,
+dan bukti tes sebelum implementasi.
+
+## Phase 1 — Application Foundation
 
 **Status: selesai.** FastAPI, Pydantic Settings, model SQLAlchemy, pemeriksaan
 kesehatan PostgreSQL, logging terstruktur, klien Meta hanya-baca, dan unit test
 tersedia. `ENABLE_META_WRITE` harus tetap `false`.
 
-## Phase 2 — Kesiapan Database dan Integrasi
+## Phase 2 — Database Readiness & Integrations
 
 **Status: implementasi selesai; kesiapan akses langsung saat ini perlu
 ditangani.** Akun sebelumnya lulus pemeriksaan hanya-baca, tetapi sekarang
@@ -74,17 +81,37 @@ Implementasi dan validasi integrasi:
   pada performa harian kampanye/iklan; metadata objek dapat direncanakan
   kemudian jika kebutuhan laporan mendukungnya.
 
-Pemeriksaan operasional yang ditunda:
+Penutupan Phase 2 — bagian kode (2026-12-10):
+
+- Upsert komisi Shopee kini dibatasi ke staging; guard staging ingestion iklan
+  Meta kini teruji; pagination disatukan dengan batas 1000 halaman.
+- CLI ingestion staging (`services/ingest_cli.py`) menjalankan ingestion Meta
+  dan Shopee dengan dry-run sebagai default dan `--commit` eksplisit.
+- Workflow CI `Tests` menjalankan pytest; seluruh dependensi dipin.
+- Seluruh suite: 93 lulus, 3 tes PostgreSQL opsional dilewati.
+
+Pemeriksaan operasional yang ditunda (syarat Phase 2 selesai penuh):
 
 - Perbarui token Meta secara lokal, verifikasi akun iklan yang dipilih, lalu
-  jalankan kembali CLI kesiapan. Setelah kampanye terlihat, setujui dan
-  jalankan ingestion ke staging. Campaign tidak perlu dibuat hanya untuk
-  menyelesaikan implementasi.
+  jalankan kembali CLI kesiapan. Setelah kampanye terlihat, jalankan CLI
+  ingestion dalam dry-run, lalu `--commit` ke staging setelah disetujui.
+  Campaign tidak perlu dibuat hanya untuk menyelesaikan implementasi.
+- Uji parser Shopee dengan file ekspor asli (dry-run) untuk memastikan nama
+  kolom dikenali atau menetapkan `--map` yang tepat.
+- Jalankan ulang tes integrasi PostgreSQL opsional pada cluster sementara.
 
-## Phase 3 — Analitik dan Intelijen
+## Phase 3 — Affiliate Intelligence & Profit Engine
 
-**Status: sedang berlangsung.** Fondasi analytics dan CLI laporan staging
-hanya-baca tersedia; atribusi, API terautentikasi, dan rekomendasi masih ditunda.
+**Status: sedang berlangsung (fondasi saja).** Metrik biaya iklan (spend, CTR,
+CPC, CPM) dan CLI laporan staging hanya-baca tersedia. Mesin profit belum
+dimulai karena bergantung pada aturan atribusi.
+
+Cakupan fase: menghubungkan kampanye Meta dengan produk afiliasi dan biaya
+iklan dengan komisi Shopee; menghitung ad spend, commission revenue, net
+profit, commission ROAS, CPC, CPM, CTR, dan metrik relevan; break-even
+analysis; analisis performa produk dan kampanye; rekomendasi scale, maintain,
+atau stop melalui rule-based decision engine. Rekomendasi bersifat saran dan
+hanya-baca sampai Phase 5.
 
 Sudah tersedia:
 
@@ -119,8 +146,45 @@ Perlu definisi/persetujuan sebelum implementasi:
   yang dapat dijelaskan, dan kontrol persetujuan. Rekomendasi akan tetap
   bersifat saran dan hanya-baca.
 
-## Phase Berikutnya
+Belum ada: pengisian `ad_campaigns.product_id` dan
+`affiliate_links.tracking_code`, pembacaan kolom pelacakan dari laporan Shopee,
+commission revenue, net profit, ROAS, break-even, analisis produk, dan
+decision engine.
 
-Phase 4–8 (kontrol persetujuan, alur perubahan Meta, monitoring, dan
-penskalaan production) masih merupakan pekerjaan mendatang. Kode ini tidak
-membuat atau mengubah iklan sungguhan.
+## Phase 4 — Hermes Agent & MCP Integration
+
+**Status: belum dimulai.** Cakupan: integrasi Hermes Agent dengan API internal,
+MCP server dengan tools untuk membaca kampanye, insights, komisi Shopee,
+analisis profit, dan rekomendasi; scheduler dan automated workflow; agent
+memory dan execution logs. Prasyarat: API internal terautentikasi (API saat ini
+belum memiliki autentikasi) dan data Phase 3 yang tervalidasi. Tools dimulai
+dalam mode hanya-baca.
+
+## Phase 5 — Approval & Ads Control Engine
+
+**Status: belum dimulai; hanya tabel `approval_requests` dan
+`approval_audit_logs` yang tersedia di skema.** Cakupan: approval workflow
+melalui UI atau Telegram; pembuatan kampanye, penyesuaian budget, pause dan
+resume melalui Meta Marketing API; policy validation, budget guard, spending
+limit, approval expiration, audit trail, dan kill switch. Seluruh tindakan yang
+mengubah iklan wajib melalui persetujuan manual. Fase ini memerlukan izin
+terpisah yang eksplisit untuk mengaktifkan Meta write; validator konfigurasi
+saat ini sengaja menolak `ENABLE_META_WRITE=true`.
+
+## Phase 6 — Monitoring, Dashboard & Reporting
+
+**Status: belum dimulai; baru tersedia health check dan log JSON.** Cakupan:
+dashboard performa afiliasi, Meta Ads, komisi Shopee, dan net profit;
+monitoring kampanye; ranking performa produk; alert untuk iklan merugi dan
+kampanye yang melewati batas budget; Grafana/Prometheus atau dashboard
+internal; laporan performa harian dan mingguan.
+
+## Phase 7 — Controlled Live Pilot
+
+**Status: belum dimulai; bergantung pada Phase 3, 5, dan 6.** Cakupan: pilot
+dengan satu produk dan video kreatif milik sendiri atau berizin, budget awal
+Rp50.000/hari yang ditegakkan oleh budget guard, persetujuan manual sebelum
+kampanye berjalan, monitoring harian, validasi komisi aktual Shopee, evaluasi
+profit, pengujian pause/stop, dan evaluasi kelayakan scale-up.
+
+Kode saat ini tidak membuat atau mengubah iklan sungguhan.
