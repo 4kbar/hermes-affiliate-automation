@@ -56,15 +56,21 @@ semua hal berikut dibuktikan:
 ## Repository dan Git
 
 - Direktori: `D:\Hermes\hermes-affiliate-automation`
-- Branch lokal: `feature/phase3-analytics-report-cli`
-- Commit lokal terakhir: `74b1e89` — `feat: initialize Hermes with staging-only analytics CLI`
-- Commit tersebut adalah **root commit** yang berisi baseline awal seluruh
-  proyek (50 file), bukan commit incremental di atas riwayat GitHub.
-- Working tree bersih setelah commit terakhir.
-- Tidak ada push atau pull request yang dilakukan.
-- Sebelum push, periksa riwayat remote dengan aman dan sepakati strategi
-  integrasi: remote mungkin sudah memiliki riwayat yang berbeda karena commit
-  lokal ini merupakan root commit.
+- Remote: `origin` → `github.com/4kbar/hermes-affiliate-automation`.
+- Pada 2026-12-10 remote diperiksa dan masih kosong. Strategi yang disepakati:
+  basis kosong agar baseline masuk lewat PR dan dapat di-review.
+  - `main` dan `development` di-push dari commit kosong `7d76ac2`
+    (`chore: initialize repository`).
+  - Branch fitur `feature/phase3-analytics-report-cli` di-rebase ke atas basis
+    tersebut lalu di-push. Isinya: `4747100` — baseline proyek (dulu `74b1e89`;
+    isi tree identik), `6616ebf` — dokumen handoff ini, dan commit pembaruan
+    bagian git ini.
+- Pull request `feature/phase3-analytics-report-cli` → `development` perlu
+  dibuka oleh pengguna di GitHub (`gh` CLI tidak terpasang di mesin ini). Jangan
+  merge secara otomatis.
+- Push langsung yang membuat branch `development` tidak ditolak ruleset;
+  pengguna perlu memastikan ruleset `development` aktif dan membuat ruleset
+  untuk `main`.
 - Alur repository yang ditetapkan: branch fitur → pull request ke `development`
   → pull request rilis dari `development` ke `main`. Jangan push, merge, atau
   mengubah pengaturan GitHub tanpa izin eksplisit.
@@ -124,13 +130,14 @@ yang dapat mengungkap kredensial.
 
 ## Langkah Lanjutan yang Direkomendasikan
 
-1. Tinjau status dan riwayat remote sebelum merencanakan push karena commit
-   lokal saat ini merupakan root commit.
-2. Pastikan branch/ruleset GitHub dan workflow CI cocok; jangan menebak nama
-   required status check sebelum workflow menjalankannya.
-3. Lakukan code review atas commit dan pastikan seluruh test masih lulus.
-4. Setelah strategi riwayat remote disepakati dan push disetujui, siapkan PR ke
-   `development`; jangan merge secara otomatis.
+1. Selesai: riwayat remote diperiksa dan branch di-push (lihat bagian
+   Repository dan Git).
+2. Buka PR branch fitur ke `development`. Setelah workflow `Branch policy`
+   berjalan, pilih nama check-nya sebagai required status check; jangan
+   menebak nama check sebelum workflow menjalankannya.
+3. Lakukan code review atas baseline dan pastikan seluruh test masih lulus.
+4. Tambahkan workflow CI yang menjalankan pytest agar hasil tes dapat dijadikan
+   pemeriksaan wajib.
 5. Pilih dan spesifikasikan pekerjaan berikutnya berdasarkan roadmap di bawah;
    jangan mengasumsikan detail fase yang belum ditetapkan.
 
