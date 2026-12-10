@@ -89,10 +89,40 @@ Field wajib adalah `order_ref`, `commission_status`, dan
 pesanan, komisi tervalidasi, serta mata uang. Ukuran laporan dibatasi 20 MiB.
 Simpan baris menggunakan `upsert_commission_report(session, rows)`: fungsi
 ini memakai `order_ref` sebagai kunci idempotensi dan menghubungkan produk
-jika ID Shopee-nya cocok dengan katalog yang ada. Service tidak melakukan
-commit; pemanggil mengelola transaksi dan harus melakukan rollback jika
-terjadi kegagalan. Service menggunakan tabel yang ada dan tidak mengubah
-skema.
+jika ID Shopee-nya cocok dengan katalog yang ada. Pada PostgreSQL, service
+hanya menerima `hermes_affiliate_staging`; SQLite tetap diizinkan untuk tes.
+Service tidak melakukan commit; pemanggil mengelola transaksi dan harus
+melakukan rollback jika terjadi kegagalan. Service menggunakan tabel yang ada
+dan tidak mengubah skema.
+
+## CLI Ingestion Staging
+
+Service ingestion Meta dan Shopee dijalankan melalui satu perintah operator.
+Spesifikasi: [SPEC-staging-ingestion-cli.md](../spec/SPEC-staging-ingestion-cli.md).
+Mode default adalah **dry-run**: seluruh validasi dan upsert dijalankan dalam
+satu transaksi lalu di-rollback, sehingga aman untuk memeriksa data sumber.
+Data hanya tersimpan jika `--commit` diberikan secara eksplisit. Minta
+persetujuan sebelum menjalankan `--commit` pada staging.
+
+```powershell
+# Meta, tingkat kampanye (dry-run)
+.venv\Scripts\python.exe -m src.affiliate_automation.services.ingest_cli meta --level campaign
+
+# Meta, tingkat iklan, preset 30 hari, disimpan
+.venv\Scripts\python.exe -m src.affiliate_automation.services.ingest_cli meta --level ad --date-preset last_30d --commit
+
+# Shopee, dengan pemetaan header opsional
+.venv\Scripts\python.exe -m src.affiliate_automation.services.ingest_cli shopee --file laporan.csv `
+  --map "order_ref=Order ID"
+```
+
+CLI menolak target sebelum koneksi jika nama database pada konfigurasi atau
+URL engine bukan staging atau dialect bukan PostgreSQL, lalu memverifikasi
+`current_database()` sebelum service dijalankan. File Shopee divalidasi penuh
+sebelum koneksi database dibuka. Akses Meta tetap hanya-baca. Output sukses
+adalah JSON (`source`, `mode`, `result`). Pesan error tidak menampilkan token,
+URL koneksi, atau exception mentah. Exit code `0` sukses, `2` input atau target
+ditolak, `1` kegagalan eksekusi; setiap kegagalan di-rollback.
 
 ## Perubahan Database
 
