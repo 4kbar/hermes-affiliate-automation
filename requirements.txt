@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+httpx
+python-dotenv
+pydantic-settings
+SQLAlchemy
+psycopg[binary]
+alembic
+pytest
+openpyxl

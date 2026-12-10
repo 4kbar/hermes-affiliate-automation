@@ -1,0 +1,109 @@
+# Catatan Perubahan
+
+## 2026-12-10 — CLI Laporan Performa Staging
+
+- Menambahkan CLI lokal JSON untuk agregasi performa kampanye/iklan dengan
+  filter tanggal inklusif, pengelompokan campaign/ad, dan filter kampanye.
+- CLI hanya menerima staging, memeriksa database aktif, mengaktifkan transaksi
+  read-only sebelum query analytics, dan selalu rollback/menutup koneksi.
+- Menambahkan 11 tes CLI untuk input, guard database, cleanup transaksi,
+  serialisasi, hasil kosong, dan error aman. Seluruh suite: 71 lulus, 3 tes
+  PostgreSQL opsional dilewati.
+- Tidak ada database operasional atau Meta API yang diakses.
+
+## 2026-12-09 — Fondasi Analitik Phase 3
+
+- Menambahkan agregasi performa kampanye/iklan hanya-baca dari data yang sudah
+  tersimpan, dilengkapi filter tanggal dan kampanye, CTR berbobot, CPC/CPM yang
+  dihitung ulang, serta pemisahan baris tingkat kampanye dan iklan agar tidak
+  terjadi penghitungan ganda. Laporan menolak total gabungan jika kampanye yang
+  cocok menggunakan mata uang berbeda.
+- Menambahkan tes analytics berbasis SQLite. Tidak ada endpoint API, perubahan
+  skema, atau penulisan database baru. Seluruh tes: 60 lulus, 3 tes integrasi
+  PostgreSQL opsional dilewati secara default.
+
+## 2026-12-09 — Fondasi Ingestion Meta ke Staging
+
+- Menambahkan service ingestion untuk snapshot kampanye Meta dan insight
+  kampanye harian. Service hanya menulis melalui transaksi milik pemanggil dan
+  dibatasi untuk staging serta tabel yang sudah ada.
+- Menambahkan upsert PostgreSQL idempoten, validasi input/tanggal yang ketat,
+  pemeriksaan pagination cursor, dan pengambilan data awal sebelum penulisan
+  agar lock tulis tidak tertahan saat menunggu Meta.
+- Insight kampanye kini meminta granularitas harian. Service ingestion tidak
+  melakukan commit dan tidak diekspos melalui route API atau scheduler.
+- Menambahkan tes unit dengan mock untuk ingestion berulang, pagination,
+  validasi, akun kosong, dan guard database khusus staging; seluruh tes lulus
+  (45).
+- Tidak ada perubahan database atau Meta Ads yang dilakukan. Daftar kampanye
+  langsung dari akun yang dikonfigurasi menghasilkan nol baris, sehingga
+  ingestion dengan data tidak kosong belum terverifikasi.
+
+## 2026-12-09 — Validasi Kesiapan Akun Meta
+
+- Memastikan request baca untuk akun, kampanye, ad set, iklan, insight akun,
+  dan izin berhasil. Izin `ads_read` tersedia; jumlah hasil kampanye/iklan/
+  insight adalah nol. Tidak ditemukan error izin API.
+- Menambahkan tes integrasi PostgreSQL opsional dan menjalankannya pada cluster
+  PostgreSQL 17 lokal sementara. Rangkaian standar lulus 45 tes dan tes
+  integrasi opsional dilewati secara default. Staging/production dan Meta Ads
+  tidak diubah.
+- Memperluas cakupan PostgreSQL sementara untuk impor komisi Shopee, termasuk
+  pemeriksaan upsert berulang dan terjaganya tautan ke produk afiliasi.
+
+## 2026-12-09 — Ingestion Performa Tingkat Iklan Meta
+
+- Menambahkan penyimpanan idempoten untuk insight iklan harian, hanya pada
+  staging dan melalui transaksi milik pemanggil, menggunakan identitas unik
+  `ad_performance.meta_ad_id` yang sudah ada.
+- Insight iklan kini meminta granularitas harian. Menambahkan tes berbasis mock
+  untuk SQL upsert berulang dan penolakan iklan dari kampanye di luar snapshot
+  akun, serta tes persistensi PostgreSQL sementara.
+- Rangkaian standar: 47 tes lulus; ketiga tes integrasi PostgreSQL lulus pada
+  cluster sementara.
+- Tidak ada migration skema, penulisan data staging/production, atau perubahan
+  Meta Ads yang dilakukan.
+
+## 2026-12-09 — Penutupan Kesiapan Phase 2
+
+- Menandai implementasi dan validasi kesiapan Phase 2 selesai. Verifikasi
+  ingestion dengan data nyata ditunda sampai akun Meta terpilih menampilkan
+  data kampanye; campaign tidak diperlukan untuk menyelesaikan phase ini.
+- Menunda tabel metadata ad set/iklan karena kebutuhan performa kampanye/iklan
+  saat ini tercakup skema yang ada. Perluasan skema di masa depan tetap
+  memerlukan migration yang ditinjau dan disetujui.
+
+## 2026-12-09 — Laporan Kesiapan Meta yang Dapat Diulang
+
+- Menambahkan `MetaClient.get_permissions()` sebagai helper publik dan CLI
+  kesiapan lokal hanya-baca dengan ID akun tersamarkan, kategori error aman
+  per endpoint, pagination, jumlah status kampanye, serta pemeriksaan sampel
+  insight.
+- Menambahkan pengujian regresi yang membedakan koleksi kosong dari jumlah
+  yang tidak tersedia akibat error autentikasi/izin, serta menandai akun
+  nonaktif.
+- Eksekusi langsung terbaru menerima penolakan autentikasi. CLI tidak
+  mengakses PostgreSQL, menampilkan kredensial, atau mengubah Meta Ads.
+
+## 2026-12-09 — Kemajuan Phase 2
+
+- Menambahkan route baca Meta untuk kampanye, ad set, iklan, dan insight
+  tingkat objek.
+- Menambahkan pagination cursor, retry terbatas untuk error sementara, serta
+  penghapusan URL `paging.next` yang dapat membawa kredensial.
+- Menambahkan penanganan kode rate limit Graph API tanpa mengulangi request
+  yang sedang dibatasi.
+- Memvalidasi preset tanggal insights terhadap referensi Meta Graph API saat
+  ini.
+- Menambahkan parser laporan komisi Shopee CSV/XLSX dengan validasi eksplisit
+  untuk pemetaan kolom, presisi database, dan referensi pesanan duplikat;
+  menambahkan upsert komisi idempoten dengan transaksi milik pemanggil.
+- Mengubah pembuatan SQL Alembic offline agar tidak memuat secret aplikasi.
+- Menambahkan dokumentasi arsitektur, database, API, keamanan, pengujian,
+  deployment, panduan operasional, peta jalan, dan panduan integrasi.
+- Menerapkan revision `0001_daily_performance_identity` hanya ke staging
+  setelah mendapat persetujuan; production tidak dimigrasikan dan tidak ada
+  operasi perubahan Meta Ads.
+- Membandingkan metadata production dan staging secara hanya-baca; satu-satunya
+  perbedaan skema aplikasi adalah penggantian unique key performa harian yang
+  telah ditinjau.

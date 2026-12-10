@@ -1,0 +1,165 @@
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.orm import Session
+
+from src.affiliate_automation.models import AffiliateCommission, AffiliateProduct, Base
+from src.affiliate_automation.services.shopee_ingestion import upsert_commission_report
+from src.affiliate_automation.shopee.importer import (
+    ShopeeReportError,
+    parse_commission_report,
+)
+
+
+def test_parse_csv_with_indonesian_headers_and_amount_format():
+    content = (
+        "ID Pesanan;Nama Produk;Tanggal Pesanan;Status Komisi;Komisi Estimasi;"
+        "Komisi Final;Mata Uang\n"
+        "ORD-1;Produk A;09/12/2026;valid;Rp 1.234,50;1200,00;idr\n"
+    ).encode("utf-8")
+
+    rows = parse_commission_report(content, "official-export.csv")
+
+    assert len(rows) == 1
+    assert rows[0].order_ref == "ORD-1"
+    assert rows[0].product_name == "Produk A"
+    assert rows[0].order_date == date(2026, 12, 9)
+    assert rows[0].estimated_commission == Decimal("1234.50")
+    assert rows[0].validated_commission == Decimal("1200.00")
+    assert rows[0].currency == "IDR"
+
+
+def test_parse_csv_supports_explicit_column_mapping():
+    content = b"Order Number,State,Amount\nORD-2,estimated,15.25\n"
+    rows = parse_commission_report(
+        content,
+        "report.csv",
+        column_mapping={
+            "order_ref": "Order Number",
+            "commission_status": "State",
+            "estimated_commission": "Amount",
+        },
+    )
+    assert rows[0].estimated_commission == Decimal("15.25")
+
+
+def test_parse_csv_rejects_missing_required_column():
+    with pytest.raises(ShopeeReportError, match="missing required columns"):
+        parse_commission_report(b"Order ID,Status\n1,valid\n", "report.csv")
+
+
+def test_parse_csv_reports_bad_values_with_row_number():
+    content = b"Order ID,Commission Status,Commission\n1,valid,not-money\n"
+    with pytest.raises(ShopeeReportError, match="Row 2"):
+        parse_commission_report(content, "report.csv")
+
+
+def test_parse_csv_rejects_duplicate_order_references():
+    content = (
+        b"Order ID,Commission Status,Commission\n"
+        b"ORD-DUP,valid,10.00\nORD-DUP,valid,12.00\n"
+    )
+    with pytest.raises(ShopeeReportError, match="duplicate order_ref"):
+        parse_commission_report(content, "report.csv")
+
+
+def test_parse_csv_rejects_negative_commission():
+    content = b"Order ID,Commission Status,Commission\nORD-1,valid,-10.00\n"
+    with pytest.raises(ShopeeReportError, match="cannot be negative"):
+        parse_commission_report(content, "report.csv")
+
+
+def test_parse_csv_rejects_amounts_that_database_would_round():
+    content = b"Order ID,Commission Status,Commission\nORD-1,valid,1.2345\n"
+    with pytest.raises(ShopeeReportError, match=r"numeric\(14, 2\)"):
+        parse_commission_report(content, "report.csv")
+
+
+def test_parse_xlsx_first_worksheet():
+    openpyxl = pytest.importorskip("openpyxl")
+    from io import BytesIO
+
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    sheet.append(["Order ID", "Commission Status", "Commission", "Order Date"])
+    sheet.append(["ORD-3", "validated", 55.25, date(2026, 12, 8)])
+    stream = BytesIO()
+    workbook.save(stream)
+
+    rows = parse_commission_report(stream.getvalue(), "report.xlsx")
+
+    assert rows[0].order_ref == "ORD-3"
+    assert rows[0].estimated_commission == Decimal("55.25")
+    assert rows[0].order_date == date(2026, 12, 8)
+
+
+def test_commission_upsert_is_idempotent_and_preserves_product_mapping():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(
+        engine,
+        tables=[AffiliateProduct.__table__, AffiliateCommission.__table__],
+    )
+    try:
+        with Session(engine) as session, session.begin():
+            product = AffiliateProduct(product_name="Product", shop_product_id="SHOP-1")
+            session.add(product)
+            session.flush()
+
+            initial = parse_commission_report(
+                b"Order ID,Commission Status,Commission,Product ID\n"
+                b"ORD-1,estimated,10.00,SHOP-1\n",
+                "report.csv",
+            )
+            assert upsert_commission_report(session, initial) == 1
+
+            update = parse_commission_report(
+                b"Order ID,Commission Status,Commission,Validated Commission\n"
+                b"ORD-1,validated,12.50,11.25\n",
+                "report.csv",
+            )
+            assert upsert_commission_report(session, update) == 1
+            session.flush()
+
+            assert session.scalar(select(func.count()).select_from(AffiliateCommission)) == 1
+            stored = session.scalar(
+                select(AffiliateCommission).where(AffiliateCommission.order_ref == "ORD-1")
+            )
+            assert stored is not None
+            assert stored.product_id == product.id
+            assert stored.estimated_commission == Decimal("12.50")
+            assert stored.validated_commission == Decimal("11.25")
+            assert stored.commission_status == "validated"
+    finally:
+        engine.dispose()
+
+
+def test_commission_upsert_compiles_postgresql_conflict_target():
+    from src.affiliate_automation.shopee.importer import CommissionReportRow
+
+    class CompileOnlySession:
+        bind = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        def __init__(self):
+            self.compiled = []
+
+        def get_bind(self):
+            return self.bind
+
+        def execute(self, statement):
+            self.compiled.append(str(statement.compile(dialect=postgresql.dialect())))
+
+    session = CompileOnlySession()
+    row = CommissionReportRow(
+        row_number=2,
+        order_ref="ORD-PG",
+        commission_status="estimated",
+        estimated_commission=Decimal("20.00"),
+    )
+
+    assert upsert_commission_report(session, [row]) == 1
+    assert len(session.compiled) == 1
+    assert "ON CONFLICT (order_ref) DO UPDATE" in session.compiled[0]

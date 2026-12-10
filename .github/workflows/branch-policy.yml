@@ -1,0 +1,37 @@
+name: Branch policy
+
+on:
+  pull_request:
+    branches:
+      - development
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate-target:
+    name: Branch policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce pull request source and target
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          if [[ "$BASE_REF" == "main" ]]; then
+            if [[ "$HEAD_REF" != "development" ]]; then
+              echo "Pull requests to main must come from development."
+              exit 1
+            fi
+          elif [[ "$BASE_REF" == "development" ]]; then
+            if [[ ! "$HEAD_REF" =~ ^(feature|fix|chore)/[a-z0-9][a-z0-9._/-]*$ ]]; then
+              echo "Pull requests to development must come from feature/*, fix/*, or chore/* branches."
+              exit 1
+            fi
+          else
+            echo "Unsupported target branch: $BASE_REF"
+            exit 1
+          fi
+          echo "Branch policy passed: $HEAD_REF -> $BASE_REF"
