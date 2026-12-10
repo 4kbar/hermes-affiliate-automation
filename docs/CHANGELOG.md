@@ -1,5 +1,32 @@
 # Catatan Perubahan
 
+## 2026-12-10 — Approval & Ads Control Engine Phase 5 (V1, tanpa Meta write)
+
+- Menambahkan `services/ads_control/`: kebijakan (`policy.py`), siklus
+  persetujuan dengan transisi atomik dan audit trail (`engine.py`), kill switch
+  fail-closed berbasis file (`kill_switch.py`), dan executor yang hanya memiliki
+  writer nonaktif (`executor.py`).
+- Aksi V1: `pause_campaign`, `resume_campaign`, `set_daily_budget`. Validasi
+  diulang saat usulan, persetujuan, dan eksekusi. Aktor sistem (`hermes`, dll.)
+  tidak dapat menyetujui atau mengeksekusi.
+- CLI operator `services/ads_control/cli.py` (dry-run kecuali `--commit`;
+  `kill-switch engage` selalu langsung berlaku).
+- Tool MCP hanya-baca `list_approvals`; setting `ADS_*` baru di `.env.example`.
+- 81 tes baru, 23 uji mutasi terbunuh. Tidak ada migration, akses database,
+  atau perubahan iklan. `ENABLE_META_WRITE` tetap dikunci `false`.
+
+## 2026-12-10 — Hermes Agent & MCP Phase 4 (V1, hanya-baca)
+
+- Menambahkan MCP server stdio `agent_tools/server.py` (SDK `mcp==2.3.0`)
+  dengan tool hanya-baca: performa, kampanye, komisi, profit, rekomendasi, dan
+  kesiapan Meta. Setiap tool database memakai runner staging `READ ONLY`; tiap
+  panggilan dicatat ke `logs/agent_tool_calls.jsonl` tanpa isi hasil.
+- Menambahkan `analytics/commissions.py` (ringkasan komisi per status/produk).
+- Menambahkan ringkasan profit harian `agent_tools/daily_digest.py` dan
+  peluncur cron Hermes `scripts/hermes_cron_profit_digest.py`.
+- 18 tes baru; seluruh suite 162 lulus. Server belum didaftarkan di konfigurasi
+  Hermes Agent dan cron belum dijadwalkan.
+
 ## 2026-12-10 — Profit Engine Phase 3 (V1, atribusi per produk)
 
 - Menambahkan `analytics/profit.py`: spend vs komisi per produk dan kampanye,

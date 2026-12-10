@@ -31,7 +31,12 @@ penghapusan URL paging yang dapat memuat kredensial; serta aturan profit engine
 (pengecualian pesanan batal, total tanpa revenue organik, tanpa baris tingkat
 iklan, ROAS kampanye bersama, mata uang campuran, prioritas komisi
 tervalidasi, ambang stop, syarat hari berurutan untuk scale, dan guard staging
-bersama).
+bersama), tool MCP yang wajib melewati runner staging, serta mesin kontrol
+iklan Phase 5 (23 mutasi: setiap batas kebijakan, kill switch fail-closed,
+blokir `ENABLE_META_WRITE`, validasi ulang saat approve/eksekusi, penolakan
+aktor sistem, transisi atomik, kedaluwarsa, satu usulan terbuka per kampanye,
+error writer tidak bocor ke audit, dan `kill-switch engage` yang tidak
+menunggu database).
 
 Tes integrasi PostgreSQL opsional di `test_meta_ingestion_postgres.py`
 menggunakan `HERMES_TEST_DATABASE_URL` dan memerlukan cluster PostgreSQL lokal
@@ -40,7 +45,7 @@ sementara pada port selain 5432, dengan database bernama
 cluster yang dikonfigurasi. Tanpa variabel tersebut, pytest melewati tes ini.
 Jangan arahkan variabel tersebut ke staging atau production.
 
-Seluruh rangkaian terakhir lulus dengan 144 tes; tiga tes integrasi PostgreSQL
+Seluruh rangkaian terakhir lulus dengan 244 tes; tiga tes integrasi PostgreSQL
 opsional dilewati secara default. Ketiga tes integrasi pernah dijalankan
 terpisah terhadap cluster PostgreSQL 17 sementara (sebelum perubahan penutupan
 Phase 2; belum dijalankan ulang). Database staging dan production tidak

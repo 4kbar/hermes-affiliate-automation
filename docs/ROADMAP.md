@@ -12,9 +12,10 @@ dan bukti tes sebelum implementasi.
 
 ## Laporan Progres
 
-Diperbarui setiap kali kode selesai diubah. Terakhir: 2026-12-10, Profit Engine V1
-Phase 3 selesai dengan data tiruan (profit, decision engine, CLI laporan profit,
-pemetaan kampanye ↔ produk). Seluruh suite: 144 lulus, 3 dilewati.
+Diperbarui setiap kali kode selesai diubah. Terakhir: 2026-12-10, Approval &
+Ads Control Engine V1 (`services/ads_control/`: kebijakan, siklus persetujuan,
+kill switch, executor yang selalu diblokir, CLI operator, tool MCP
+`list_approvals`; 81 tes baru, 23 mutasi terbunuh).
 
 **Cara hitung:** setiap butir roadmap bernilai 1 jika selesai dan terverifikasi
 (✅), 0,5 jika kodenya ada tetapi belum tervalidasi dengan data nyata atau
@@ -31,11 +32,11 @@ usaha atau waktu yang tersisa.
 | Phase 1 — Application Foundation | 9 / 9 | `██████████` 100% |
 | Phase 2 — Database Readiness & Integrations | 9 / 10 | `█████████░` 90% |
 | Phase 3 — Affiliate Intelligence & Profit Engine | 6,5 / 11 | `██████░░░░` 59% |
-| Phase 4 — Hermes Agent & MCP Integration | 0 / 9 | `░░░░░░░░░░` 0% |
-| Phase 5 — Approval & Ads Control Engine | 0 / 13 | `░░░░░░░░░░` 0% |
+| Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
+| Phase 5 — Approval & Ads Control Engine | 9,5 / 13 | `███████░░░` 73% |
 | Phase 6 — Monitoring, Dashboard & Reporting | 0 / 10 | `░░░░░░░░░░` 0% |
 | Phase 7 — Controlled Live Pilot | 0 / 9 | `░░░░░░░░░░` 0% |
-| **Keseluruhan** | **24,5 / 71** | `███░░░░░░░` **35%** |
+| **Keseluruhan** | **41,5 / 71** | `██████░░░░` **58%** |
 
 <details>
 <summary>Rincian butir per fase</summary>
@@ -57,7 +58,24 @@ test
 laporan profit) · ✅ rule-based decision engine. Semua 🟡 menunggu validasi
 data nyata.
 
-**Phase 4–7** — belum dimulai; seluruh butir ⬜ (lihat bagian masing-masing
+**Phase 4** — 🟡 integrasi Hermes Agent (server stdio teruji; belum
+didaftarkan di konfigurasi Hermes) · ✅ MCP server · ✅ tools data kampanye ·
+✅ tools insights · ✅ tools komisi Shopee · ✅ tools analisis profit ·
+✅ tools rekomendasi · 🟡 scheduler & automated workflow (skrip cron Hermes
+siap; belum dijadwalkan) · 🟡 agent memory &
+execution logs (log eksekusi JSONL ada; memory memakai fitur bawaan Hermes)
+
+**Phase 5** — ✅ approval workflow (propose → approve/reject/cancel →
+execute, transisi atomik) · 🟡 approval via UI/Telegram (CLI operator; belum
+UI/Telegram) · ⬜ pembuatan kampanye (di luar V1) · 🟡 penyesuaian budget
+(usulan + validasi; eksekusi diblokir) · 🟡 pause/resume (usulan + validasi;
+eksekusi diblokir) · ⬜ kontrol iklan via Meta Marketing API (sengaja nonaktif
+sampai ada izin terpisah) · ✅ policy validation · ✅ budget guard ·
+✅ spending limit (budget harian kampanye dicatat operator; belum di-ingest
+dari Meta) · ✅ approval expiration · ✅ audit trail · ✅ kill switch
+(fail-closed) · ✅ seluruh perubahan wajib persetujuan manusia
+
+**Phase 6–7** — belum dimulai; seluruh butir ⬜ (lihat bagian masing-masing
 fase di bawah).
 
 </details>
@@ -218,7 +236,14 @@ dipakai), dan biaya selain iklan dalam net profit.
 
 ## Phase 4 — Hermes Agent & MCP Integration
 
-**Status: belum dimulai.** Cakupan: integrasi Hermes Agent dengan API internal,
+**Status: V1 selesai; menunggu pendaftaran di Hermes Agent.** MCP server stdio
+hanya-baca (`agent_tools/server.py`) dengan enam tool: performa, kampanye,
+komisi, profit, rekomendasi, dan kesiapan Meta. Log eksekusi JSONL tanpa isi
+hasil. Ringkasan profit harian untuk cron Hermes mode no-agent. Scheduler,
+memory, dan pengiriman Telegram memakai fitur bawaan Hermes Agent. Spesifikasi:
+[SPEC-hermes-mcp-v1.md](../spec/SPEC-hermes-mcp-v1.md).
+
+Cakupan awal fase: Cakupan: integrasi Hermes Agent dengan API internal,
 MCP server dengan tools untuk membaca kampanye, insights, komisi Shopee,
 analisis profit, dan rekomendasi; scheduler dan automated workflow; agent
 memory dan execution logs. Prasyarat: API internal terautentikasi (API saat ini
@@ -227,8 +252,16 @@ dalam mode hanya-baca.
 
 ## Phase 5 — Approval & Ads Control Engine
 
-**Status: belum dimulai; hanya tabel `approval_requests` dan
-`approval_audit_logs` yang tersedia di skema.** Cakupan: approval workflow
+**Status: V1 selesai tanpa penulisan ke Meta.** Mesin kontrol
+`services/ads_control/` di atas tabel `approval_requests` dan
+`approval_audit_logs` yang sudah ada (tanpa migration): usulan
+pause/resume/ubah budget, validasi kebijakan (cap Rp50.000/hari per kampanye
+dan per akun, kenaikan maks. 20%, minimum Rp10.000), persetujuan oleh manusia,
+kedaluwarsa 24 jam, audit trail, dan kill switch fail-closed. Eksekusi selalu
+berakhir `blocked` selama `ENABLE_META_WRITE=false`. Spesifikasi:
+[SPEC-ads-control-v1.md](../spec/SPEC-ads-control-v1.md).
+
+Cakupan awal fase: approval workflow
 melalui UI atau Telegram; pembuatan kampanye, penyesuaian budget, pause dan
 resume melalui Meta Marketing API; policy validation, budget guard, spending
 limit, approval expiration, audit trail, dan kill switch. Seluruh tindakan yang

@@ -221,3 +221,82 @@ Ambang dapat diubah per eksekusi dengan `--min-spend-days`,
 Status komisi batal yang dikenali (`cancelled`, `canceled`, `batal`,
 `dibatalkan`, `invalid`, `rejected`, `void`) perlu dicocokkan dengan ekspor
 Shopee asli.
+
+## Hermes Agent & MCP (Phase 4)
+
+Spesifikasi: [SPEC-hermes-mcp-v1.md](../spec/SPEC-hermes-mcp-v1.md). MCP server
+`agent_tools/server.py` memberi Hermes Agent enam tool **hanya-baca**:
+`performance_report`, `list_campaigns`, `commission_summary`, `profit_report`,
+`recommendations`, dan `meta_readiness`. Semua tool database memakai guard
+staging dan transaksi `READ ONLY` yang sama dengan CLI laporan; tidak ada tool
+yang menulis data atau mengubah iklan.
+
+Daftarkan server di `%LOCALAPPDATA%\hermes\config.yaml`, lalu restart Hermes
+Agent:
+
+```yaml
+mcp_servers:
+  hermes_affiliate:
+    command: "D:\\Hermes\\hermes-affiliate-automation\\.venv\\Scripts\\python.exe"
+    args: ["-m", "src.affiliate_automation.agent_tools.server"]
+    cwd: "D:\\Hermes\\hermes-affiliate-automation"
+    timeout: 120
+```
+
+`cwd` wajib menunjuk root proyek karena `.env` dan `logs/` dibaca dari sana.
+Tool muncul sebagai `mcp_hermes_affiliate_<nama_tool>` di semua platform
+Hermes, termasuk Telegram. Setiap pemanggilan dicatat di
+`logs/agent_tool_calls.jsonl` tanpa isi hasil.
+
+### Ringkasan profit terjadwal (cron Hermes, mode no-agent)
+
+```powershell
+# Uji manual dari root proyek: 7 hari lengkap terakhir
+.venv\Scripts\python.exe -m src.affiliate_automation.agent_tools.daily_digest --days 7
+```
+
+Untuk penjadwalan, salin `scripts\hermes_cron_profit_digest.py` ke
+`%LOCALAPPDATA%\hermes\scripts\`, lalu:
+
+```powershell
+hermes cron create "0 8 * * *" --no-agent --script hermes_cron_profit_digest.py `
+  --interpreter D:\Hermes\hermes-affiliate-automation\.venv\Scripts\python.exe `
+  --deliver telegram --name "hermes-profit-digest"
+```
+
+Mode no-agent tidak memakai LLM: stdout dikirim apa adanya, stdout kosong tidak
+mengirim apa pun, dan kode keluar non-nol mengirim peringatan error. Tambahkan
+`--alerts-only` di `ARGS` launcher agar pesan hanya terkirim bila ada produk
+`stop` atau merugi.
+
+## Approval & Ads Control (Phase 5)
+
+Mesin kontrol hanya menyiapkan dan mencatat keputusan; **tidak ada iklan yang
+diubah** selama `ENABLE_META_WRITE=false`. Semua perintah tulis hanya ke
+`hermes_affiliate_staging` dan di-rollback kecuali diberi `--commit`.
+
+```powershell
+# Catat budget harian yang terlihat di Ads Manager (budget belum di-ingest dari Meta)
+python -m src.affiliate_automation.services.ads_control.cli record-budget --campaign-id 1234567890 --daily-budget 40000 --actor akbar --commit
+# Usulkan perubahan; cek dulu tanpa --commit
+python -m src.affiliate_automation.services.ads_control.cli propose --action set_daily_budget --campaign-id 1234567890 --new-budget 45000 --reason "ROAS >= 1,5 tiga hari berturut-turut"
+python -m src.affiliate_automation.services.ads_control.cli list --status pending
+python -m src.affiliate_automation.services.ads_control.cli approve --id 1 --actor akbar --commit
+python -m src.affiliate_automation.services.ads_control.cli execute --id 1 --actor akbar --commit   # berakhir blocked
+python -m src.affiliate_automation.services.ads_control.cli show --id 1
+```
+
+- Aksi: `pause_campaign`, `resume_campaign`, `set_daily_budget`.
+- Kebijakan default (setting `ADS_*`): budget per kampanye dan total akun
+  maks. Rp50.000/hari, minimum Rp10.000, kenaikan maks. 20% per perubahan,
+  usulan kedaluwarsa 24 jam, alasan minimal 10 karakter. Kebijakan dicek saat
+  usulan, persetujuan, dan eksekusi.
+- Hanya satu usulan terbuka per kampanye. `--actor` wajib nama manusia;
+  `hermes`, `system`, `agent`, `bot`, dan `cron` ditolak.
+- Kill switch: `kill-switch status|engage|release --actor X --reason Y`.
+  File tidak ada atau rusak = engaged. `engage` langsung berlaku tanpa
+  `--commit`; `release` butuh `--commit` dan audit tercatat lebih dulu.
+- Jalankan `expire --commit` berkala (mis. dari cron Hermes) untuk menutup
+  usulan yang lewat batas waktu; usulan yang kedaluwarsa juga ditolak saat
+  approve/execute.
+- Hermes Agent hanya dapat membaca antrean lewat tool MCP `list_approvals`.

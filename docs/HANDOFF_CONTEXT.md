@@ -49,12 +49,21 @@ semua hal berikut dibuktikan:
   atribusi per produk selesai (revenue, net profit, ROAS, break-even CPC,
   rekomendasi scale/maintain/stop, CLI `profit_report`, `map-campaign`).
   Menunggu validasi data nyata; lihat `spec/SPEC-profit-engine-v1.md`.
+- Phase 4 — Hermes Agent & MCP: MCP server stdio hanya-baca (7 tool termasuk
+  `list_approvals`) dan ringkasan profit harian untuk cron Hermes. Belum
+  didaftarkan di `config.yaml` Hermes dan cron belum dijadwalkan; keduanya
+  menunggu izin pengguna. Lihat `spec/SPEC-hermes-mcp-v1.md`.
+- Phase 5 — Approval & Ads Control Engine: V1 selesai tanpa penulisan ke Meta
+  (`services/ads_control/`). Eksekusi yang disetujui selalu berakhir `blocked`
+  selama `ENABLE_META_WRITE=false`. Kill switch fail-closed di
+  `control/kill_switch.json` (diabaikan git). Belum ada request yang dibuat di
+  staging. Lihat `spec/SPEC-ads-control-v1.md`.
 - CLI menghasilkan JSON dari data performa yang sudah tersimpan; mendukung
   rentang tanggal, pengelompokan campaign/ad, dan filter campaign opsional.
 - CLI menargetkan `hermes_affiliate_staging`, memverifikasi nama database aktif,
   dan menggunakan transaksi PostgreSQL read-only. CLI tidak menghubungi Meta.
 - Parser impor Shopee CSV/XLSX dan layanan analytics telah tersedia.
-- Catatan verifikasi terakhir: `144 passed, 3 skipped` (2026-12-10); tes
+- Catatan verifikasi terakhir: `244 passed, 3 skipped` (2026-12-10); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 
@@ -118,6 +127,10 @@ semua hal berikut dibuktikan:
 - `src/affiliate_automation/analytics/profit.py`, `decisions.py`, dan
   `profit_report.py`: Profit Engine V1; spesifikasi
   `spec/SPEC-profit-engine-v1.md`.
+- `src/affiliate_automation/agent_tools/server.py` dan `daily_digest.py`: MCP
+  server hanya-baca dan ringkasan profit harian (Phase 4).
+- `src/affiliate_automation/services/ads_control/`: kebijakan, siklus
+  persetujuan, kill switch, executor nonaktif, dan CLI operator (Phase 5).
 - `.github/workflows/tests.yml`: CI pytest tanpa secret/database.
 - `tasks/plan.md` dan `tasks/todo.md`: rencana dan daftar tugas Phase 3.
 
