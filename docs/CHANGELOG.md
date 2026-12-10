@@ -1,5 +1,28 @@
 # Catatan Perubahan
 
+## 2026-12-11 — Profil ekspor asli Shopee Affiliate
+
+- Parser mengenali ekspor asli `AffiliateCommissionReport_*.csv` (header
+  `ID Pemesanan`, `Status Produk Affiliate`, `Komisi Bersih Affiliate (Rp)`)
+  tanpa `--map`. Pemetaan eksplisit tetap diutamakan.
+- Kunci idempotensi menjadi `ID Pemesanan/ID Barang/ID Model/ID Promosi`
+  karena satu pesanan dapat berisi beberapa lini (98 dari 1.235 pesanan pada
+  ekspor uji). Tanpa ini, ekspor asli ditolak sebagai `order_ref` ganda.
+- Nominal dibaca sebagai desimal bertitik lalu dibulatkan ke sen. Heuristik
+  umum akan membaca `12.345` sebagai 12.345 rupiah (259 nilai terdampak pada
+  ekspor uji, kelipatan 1.000).
+- Komisi memakai `Komisi Bersih Affiliate` (setelah biaya MCN); baris
+  `Selesai` diisi sebagai komisi tervalidasi.
+- Dry-run ke staging: 1.374 komisi, 118 produk, di-rollback. 4 tes baru.
+
+## 2026-12-11 — Validasi akses Meta
+
+- Token Meta diperbarui secara lokal. Pemeriksaan kesiapan: `connected_empty`
+  (akun aktif, IDR, `ads_read` granted, semua endpoint `ok`, nol campaign).
+- Ingestion Meta dry-run ke `hermes_affiliate_staging`: 0 campaign, 0 baris,
+  di-rollback. Tidak ada perubahan kode atau data.
+- Dokumentasi status Phase 2–5 di ROADMAP dan HANDOFF diselaraskan.
+
 ## 2026-12-10 — Approval & Ads Control Engine Phase 5 (V1, tanpa Meta write)
 
 - Menambahkan `services/ads_control/`: kebijakan (`policy.py`), siklus

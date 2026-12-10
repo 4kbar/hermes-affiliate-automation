@@ -60,10 +60,11 @@ kegagalan endpoint/autentikasi; kode keluar 0 berarti akun dan akses hanya-baca
 siap (termasuk jika akun kosong), sedangkan kode keluar 1 berarti perlu
 perhatian operator.
 
-Pada pemeriksaan terbaru, Meta menolak autentikasi untuk semua endpoint yang
-diuji. Dalam kondisi ini, jumlah data dan izin dilaporkan sebagai tidak
-tersedia, bukan nol atau izin yang tidak ada. Perbarui token secara lokal lalu
-jalankan kembali perintah tersebut.
+Pemeriksaan terbaru (2026-12-11, setelah token diperbarui) menghasilkan
+`connected_empty`: akun aktif, `ads_read` granted, semua endpoint `ok`, nol
+campaign. Jika Meta menolak autentikasi, jumlah data dan izin dilaporkan
+sebagai tidak tersedia, bukan nol atau izin yang tidak ada; perbarui token
+secara lokal lalu jalankan kembali perintah tersebut.
 
 ## Laporan Komisi Shopee
 
@@ -94,6 +95,25 @@ hanya menerima `hermes_affiliate_staging`; SQLite tetap diizinkan untuk tes.
 Service tidak melakukan commit; pemanggil mengelola transaksi dan harus
 melakukan rollback jika terjadi kegagalan. Service menggunakan tabel yang ada
 dan tidak mengubah skema.
+
+### Ekspor asli Shopee Affiliate
+
+Ekspor `AffiliateCommissionReport_*.csv` dari dashboard web Shopee Affiliate
+dikenali otomatis dari header `ID Pemesanan`, `Status Produk Affiliate`, dan
+`Komisi Bersih Affiliate (Rp)`; `--map` tidak diperlukan dan, jika diberikan,
+menonaktifkan profil ini. Perilaku profil:
+
+- Satu baris adalah satu lini pesanan. `order_ref` disimpan sebagai
+  `ID Pemesanan/ID Barang/ID Model/ID Promosi` (`-` bila kosong).
+- Komisi = `Komisi Bersih Affiliate (Rp)`, yaitu setelah biaya manajemen MCN.
+  Baris berstatus `Selesai` juga diisi sebagai komisi tervalidasi; `Tertunda`
+  hanya estimasi; `Dibatalkan` dikecualikan oleh profit engine.
+- Nominal memakai titik desimal hingga lima digit tanpa pemisah ribuan, lalu
+  dibulatkan half-up ke sen.
+- `ID Barang` menjadi ID produk, `Nama Barange` (ejaan Shopee) nama produk,
+  `Waktu Pemesanan` tanggal pesanan.
+
+Simpan ekspor di `imports/` (diabaikan git) karena berisi data pesanan.
 
 ## CLI Ingestion Staging
 

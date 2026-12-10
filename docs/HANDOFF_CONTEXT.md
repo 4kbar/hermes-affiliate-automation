@@ -41,10 +41,12 @@ semua hal berikut dibuktikan:
   `Tests` menjalankan pytest.
 - Phase 2 — Database Readiness & Integrations: bagian kode ditutup pada
   2026-12-10 (guard staging Shopee, pagination berbatas, CLI ingestion staging
-  dengan dry-run default). Pemeriksaan read-only **terbaru** ditolak
-  autentikasi Meta; token perlu diperbarui secara lokal. Pemeriksaan sebelumnya
-  berhasil dengan nol campaign, dan pengguna mengonfirmasi akun memang belum
+  dengan dry-run default). Pada 2026-12-11 token Meta diperbarui;
+  pemeriksaan kesiapan `connected_empty` (akun aktif, `ads_read` granted) dan
+  ingestion Meta dry-run ke staging lulus dengan nol campaign. Akun memang belum
   memiliki campaign; jangan menganggap nol campaign sebagai kegagalan API.
+  `DB_NAME` di `.env` lokal bukan staging, sehingga CLI ingestion menolak jalan;
+  untuk dry-run, timpa per proses dengan `DB_NAME=hermes_affiliate_staging`.
 - Phase 3 — Affiliate Intelligence & Profit Engine: Profit Engine V1 dengan
   atribusi per produk selesai (revenue, net profit, ROAS, break-even CPC,
   rekomendasi scale/maintain/stop, CLI `profit_report`, `map-campaign`).
@@ -166,9 +168,10 @@ yang dapat mengungkap kredensial.
 3. Selesai: code review baseline; temuan guard staging Shopee, guard ingestion
    iklan yang tidak teruji, dan pagination tanpa batas sudah diperbaiki.
 4. Selesai: workflow CI `Tests` dan pin dependensi.
-5. Validasi operasional Phase 2: perbarui token Meta, jalankan CLI kesiapan,
-   lalu CLI ingestion dalam dry-run; uji parser dengan ekspor Shopee asli.
-   `--commit` ke staging hanya setelah disetujui.
+5. Validasi operasional Phase 2: Meta selesai 2026-12-11 (kesiapan dan
+   ingestion dry-run lulus, nol campaign). Shopee selesai 2026-12-11: ekspor
+   asli lulus dry-run (1.374 komisi). `--commit` ke staging hanya setelah
+   disetujui. Ekspor berisi data pesanan: simpan di `imports/` (diabaikan git).
 6. Pilih dan spesifikasikan pekerjaan berikutnya berdasarkan roadmap di bawah;
    jangan mengasumsikan detail fase yang belum ditetapkan.
 
@@ -182,10 +185,10 @@ berdasarkan asumsi tanpa spesifikasi dan keputusan produk.
 | Fase | Cakupan yang tercatat | Status/kriteria untuk handoff |
 | --- | --- | --- |
 | Phase 1 — Application Foundation | Konfigurasi, FastAPI, Pydantic Settings, PostgreSQL, model SQLAlchemy, logging terstruktur, keamanan secret, unit test, health check. | Selesai. Dependensi dipin; CI `Tests` tersedia. Pertahankan `ENABLE_META_WRITE=false`. |
-| Phase 2 — Database Readiness & Integrations | PostgreSQL staging, Alembic, Meta read-only, ingestion Meta/Shopee idempoten yang dibatasi ke staging, parser, pagination, integration test. | Kode selesai, termasuk CLI ingestion staging. Validasi operasional tertunda: token Meta terakhir ditolak, akun belum punya campaign, parser belum diuji dengan ekspor Shopee asli. |
+| Phase 2 — Database Readiness & Integrations | PostgreSQL staging, Alembic, Meta read-only, ingestion Meta/Shopee idempoten yang dibatasi ke staging, parser, pagination, integration test. | Kode selesai, termasuk CLI ingestion staging. Akses Meta tervalidasi 2026-12-11 (`connected_empty`, dry-run lulus). Parser Shopee tervalidasi dengan ekspor asli 2026-12-11 (dry-run 1.374 komisi). Tertunda: akun belum punya campaign. |
 | Phase 3 — Affiliate Intelligence & Profit Engine | Kaitan kampanye↔produk dan biaya↔komisi; revenue, net profit, ROAS, break-even; analisis produk/kampanye; rekomendasi scale/maintain/stop dengan rule-based engine. | Profit Engine V1 (atribusi per produk) selesai dengan data tiruan. Menunggu validasi data nyata; atribusi per klik menunggu header ekspor Shopee. |
-| Phase 4 — Hermes Agent & MCP Integration | Agent ke API internal, MCP server dan tools baca kampanye/insights/komisi/profit/rekomendasi, scheduler, agent memory, execution logs. | Belum dimulai. Butuh API internal terautentikasi dan data Phase 3. |
-| Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | Belum dimulai; hanya tabel approval di skema. Butuh izin terpisah untuk Meta write. |
+| Phase 4 — Hermes Agent & MCP Integration | Agent ke API internal, MCP server dan tools baca kampanye/insights/komisi/profit/rekomendasi, scheduler, agent memory, execution logs. | V1 selesai: MCP server stdio hanya-baca dan ringkasan profit harian untuk cron. Belum didaftarkan di Hermes Agent; cron belum dijadwalkan. |
+| Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | V1 selesai tanpa Meta write (`services/ads_control/`): policy, budget guard, approval, kedaluwarsa, audit trail, kill switch. Eksekusi `blocked` selama `ENABLE_META_WRITE=false`; Meta write butuh izin terpisah. |
 | Phase 6 — Monitoring, Dashboard & Reporting | Dashboard afiliasi/Meta/Shopee/net profit, ranking produk, alert rugi dan budget, Grafana/Prometheus atau internal, laporan harian/mingguan. | Belum dimulai. |
 | Phase 7 — Controlled Live Pilot | Satu produk, kreatif milik sendiri/berizin, Rp50.000/hari, approval manual, monitoring harian, validasi komisi, evaluasi profit, uji pause/stop. | Belum dimulai; bergantung pada Phase 3, 5, dan 6. |
 

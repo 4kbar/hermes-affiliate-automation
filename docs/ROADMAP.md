@@ -1,6 +1,6 @@
 # Peta Jalan Pengembangan Hermes
 
-Diperbarui 2026-12-10. Status mencerminkan kode yang telah diperiksa dan
+Diperbarui 2026-12-11. Status mencerminkan kode yang telah diperiksa dan
 validasi yang tercatat, bukan asumsi bahwa sebuah perintah berhasil.
 
 Roadmap terdiri atas tujuh fase yang ditetapkan pemilik proyek: Application
@@ -30,13 +30,13 @@ usaha atau waktu yang tersisa.
 | Fase | Nilai | Progres |
 | --- | --- | --- |
 | Phase 1 — Application Foundation | 9 / 9 | `██████████` 100% |
-| Phase 2 — Database Readiness & Integrations | 9 / 10 | `█████████░` 90% |
+| Phase 2 — Database Readiness & Integrations | 9,5 / 10 | `██████████` 95% |
 | Phase 3 — Affiliate Intelligence & Profit Engine | 6,5 / 11 | `██████░░░░` 59% |
 | Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
 | Phase 5 — Approval & Ads Control Engine | 9,5 / 13 | `███████░░░` 73% |
 | Phase 6 — Monitoring, Dashboard & Reporting | 0 / 10 | `░░░░░░░░░░` 0% |
 | Phase 7 — Controlled Live Pilot | 0 / 9 | `░░░░░░░░░░` 0% |
-| **Keseluruhan** | **41,5 / 71** | `██████░░░░` **58%** |
+| **Keseluruhan** | **42 / 71** | `██████░░░░` **59%** |
 
 <details>
 <summary>Rincian butir per fase</summary>
@@ -47,7 +47,7 @@ usaha atau waktu yang tersisa.
 
 **Phase 2** — ✅ PostgreSQL staging · ✅ Alembic migration · ✅ Meta API
 read-only · ✅ account/campaign/ad set/ads/insights · 🟡 ingestion Meta (belum
-dengan data nyata) · 🟡 parser Shopee (belum dengan ekspor asli) · ✅ ingestion
+dengan data nyata) · ✅ parser Shopee (ekspor asli tervalidasi 2026-12-11) · ✅ ingestion
 komisi · ✅ upsert idempoten · ✅ pagination & error handling · ✅ integration
 test
 
@@ -88,10 +88,14 @@ tersedia. `ENABLE_META_WRITE` harus tetap `false`.
 
 ## Phase 2 — Database Readiness & Integrations
 
-**Status: implementasi selesai; kesiapan akses langsung saat ini perlu
-ditangani.** Akun sebelumnya lulus pemeriksaan hanya-baca, tetapi sekarang
-mengembalikan penolakan autentikasi. Ingestion menunggu kredensial yang valid
-dan data kampanye yang tersedia.
+**Status: implementasi selesai; akses Meta siap, menunggu data nyata.** Pada
+2026-12-11, setelah token diperbarui, pemeriksaan kesiapan menghasilkan
+`connected_empty` (akun aktif, IDR, `ads_read` granted, semua endpoint `ok`,
+nol campaign) dan ingestion Meta dry-run ke staging berjalan tanpa error (0
+campaign, 0 baris, di-rollback). Ingestion nyata menunggu campaign tersedia.
+Parser Shopee tervalidasi dengan ekspor asli `AffiliateCommissionReport`
+(1.374 baris, Okt–Des 2026): dry-run ke staging lulus (1.374 komisi, 118
+produk, di-rollback); total komisi bersih cocok dengan hitungan independen.
 
 Selesai:
 
@@ -162,19 +166,21 @@ Penutupan Phase 2 — bagian kode (2026-12-10):
 
 Pemeriksaan operasional yang ditunda (syarat Phase 2 selesai penuh):
 
-- Perbarui token Meta secara lokal, verifikasi akun iklan yang dipilih, lalu
-  jalankan kembali CLI kesiapan. Setelah kampanye terlihat, jalankan CLI
-  ingestion dalam dry-run, lalu `--commit` ke staging setelah disetujui.
-  Campaign tidak perlu dibuat hanya untuk menyelesaikan implementasi.
-- Uji parser Shopee dengan file ekspor asli (dry-run) untuk memastikan nama
-  kolom dikenali atau menetapkan `--map` yang tepat.
+- Selesai 2026-12-11: token Meta diperbarui, CLI kesiapan `connected_empty`,
+  dan ingestion Meta dry-run ke staging lulus dengan nol campaign. Setelah
+  kampanye terlihat, jalankan ulang dry-run, lalu `--commit` ke staging setelah
+  disetujui. Campaign tidak perlu dibuat hanya untuk menyelesaikan
+  implementasi.
+- Selesai 2026-12-11: parser Shopee diuji dengan ekspor asli (dry-run).
+  Ekspor asli memerlukan profil khusus (lihat INTEGRATION_GUIDE): satu baris
+  per lini pesanan, desimal bertitik hingga lima digit.
 - Jalankan ulang tes integrasi PostgreSQL opsional pada cluster sementara.
 
 ## Phase 3 — Affiliate Intelligence & Profit Engine
 
-**Status: sedang berlangsung (fondasi saja).** Metrik biaya iklan (spend, CTR,
-CPC, CPM) dan CLI laporan staging hanya-baca tersedia. Mesin profit belum
-dimulai karena bergantung pada aturan atribusi.
+**Status: Profit Engine V1 selesai; menunggu validasi data nyata.** Metrik
+biaya iklan, CLI laporan staging hanya-baca, dan Profit Engine V1 dengan
+atribusi per produk (lihat di bawah) tersedia dan teruji dengan data tiruan.
 
 Cakupan fase: menghubungkan kampanye Meta dengan produk afiliasi dan biaya
 iklan dengan komisi Shopee; menghitung ad spend, commission revenue, net
@@ -230,9 +236,19 @@ Profit Engine V1 (2026-12-10, spesifikasi
   ke produk dan katalog produk, dry-run default.
 - 47 tes baru; uji mutasi atas 11 aturan inti seluruhnya tertangkap.
 
-Masih terbuka: validasi dengan data nyata, daftar status batal sesuai ekspor
-Shopee asli, atribusi per klik/Sub ID (`affiliate_links.tracking_code` belum
-dipakai), dan biaya selain iklan dalam net profit.
+Status batal pada ekspor asli adalah `Dibatalkan` (sudah tercakup; status lain:
+`Selesai`, `Tertunda`). Temuan dari ekspor asli 2026-12-11 yang memengaruhi
+atribusi: hampir semua pesanan berasal dari `Platform = Shopeevideo-Shopee`
+(organik, bukan iklan Meta), sehingga atribusi per produk akan membebankan
+komisi organik ke kampanye Meta yang mempromosikan produk yang sama. Kolom
+`Tag_link1`–`Tag_link5` (Sub ID) tersedia tetapi kosong; jika tautan iklan
+Meta diberi tag, atribusi per klik dapat memakainya.
+
+Masih terbuka: validasi profit engine dengan data nyata (perlu `--commit` ke
+staging yang disetujui dan pemetaan kampanye), pemisahan komisi organik vs
+iklan (filter `Platform`/Sub ID), atribusi per klik/Sub ID
+(`affiliate_links.tracking_code` belum dipakai), dan biaya selain iklan dalam
+net profit.
 
 ## Phase 4 — Hermes Agent & MCP Integration
 
