@@ -8,11 +8,49 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from src.affiliate_automation.models import AffiliateCommission, AffiliateProduct
+from src.affiliate_automation.services.staging_guard import require_staging_or_sqlite
 from src.affiliate_automation.shopee.importer import CommissionReportRow
 
 
 class ShopeeIngestionError(ValueError):
     """Raised when a report cannot be safely applied to the current schema."""
+
+
+def _insert_for(session: Session):
+    dialect = require_staging_or_sqlite(session, ShopeeIngestionError)
+    return postgres_insert if dialect == "postgresql" else sqlite_insert
+
+
+def upsert_products_from_report(
+    session: Session,
+    rows: Sequence[CommissionReportRow],
+) -> int:
+    """Create or rename catalog products for report rows with a Shopee product ID.
+
+    ``shop_product_id`` is the idempotency key. An existing name is only
+    replaced by a non-empty report name. Returns the number of distinct
+    products upserted. Does not commit.
+    """
+    insert = _insert_for(session)
+    names: dict[str, str | None] = {}
+    for row in rows:
+        if row.shop_product_id:
+            names[row.shop_product_id] = row.product_name or names.get(row.shop_product_id)
+    for shop_product_id, name in names.items():
+        statement = insert(AffiliateProduct).values(
+            shop_product_id=shop_product_id,
+            product_name=(name or shop_product_id)[:255],
+        )
+        updates = {"updated_at": func.now()}
+        if name:
+            updates["product_name"] = statement.excluded.product_name
+        session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[AffiliateProduct.shop_product_id],
+                set_=updates,
+            )
+        )
+    return len(names)
 
 
 def upsert_commission_report(
@@ -26,18 +64,7 @@ def upsert_commission_report(
     are restricted to `hermes_affiliate_staging`; SQLite is allowed for tests.
     This service does not commit; the caller owns commit/rollback boundaries.
     """
-    bind = session.get_bind()
-    dialect = bind.dialect.name
-    if dialect == "postgresql":
-        if bind.url.database != "hermes_affiliate_staging":
-            raise ShopeeIngestionError(
-                "Commission upsert is restricted to hermes_affiliate_staging."
-            )
-        insert = postgres_insert
-    elif dialect == "sqlite":
-        insert = sqlite_insert
-    else:
-        raise ShopeeIngestionError("Commission upsert requires PostgreSQL or SQLite.")
+    insert = _insert_for(session)
     if not rows:
         return 0
 

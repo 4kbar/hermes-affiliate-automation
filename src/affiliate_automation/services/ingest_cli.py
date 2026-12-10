@@ -26,9 +26,14 @@ from src.affiliate_automation.services.meta_ingestion import (
     sync_meta_ad_insights,
     sync_meta_campaign_insights,
 )
+from src.affiliate_automation.services.product_mapping import (
+    ProductMappingError,
+    map_campaign_to_product,
+)
 from src.affiliate_automation.services.shopee_ingestion import (
     ShopeeIngestionError,
     upsert_commission_report,
+    upsert_products_from_report,
 )
 from src.affiliate_automation.shopee.importer import (
     MAX_REPORT_BYTES,
@@ -40,7 +45,12 @@ from src.affiliate_automation.shopee.importer import (
 STAGING_DATABASE = "hermes_affiliate_staging"
 
 # Errors whose messages are written by this project and never contain secrets.
-_SAFE_INPUT_ERRORS = (MetaIngestionError, ShopeeIngestionError, ShopeeReportError)
+_SAFE_INPUT_ERRORS = (
+    MetaIngestionError,
+    ShopeeIngestionError,
+    ShopeeReportError,
+    ProductMappingError,
+)
 
 _META_ERROR_MESSAGES: tuple[tuple[type[Exception], str], ...] = (
     (MetaAuthenticationError, "Meta access token is invalid or expired. Refresh it locally."),
@@ -93,8 +103,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--map", action="append", metavar="FIELD=HEADER",
         help="map a canonical field to a report header; repeatable",
     )
+    shopee.add_argument(
+        "--create-products", action="store_true",
+        help="create/rename catalog products from the report's product IDs and names",
+    )
 
-    for subparser in (meta, shopee):
+    mapping = subcommands.add_parser(
+        "map-campaign", help="map a Meta campaign to the affiliate product it promotes",
+    )
+    mapping.add_argument("--campaign-id", required=True, help="numeric Meta campaign ID")
+    target = mapping.add_mutually_exclusive_group(required=True)
+    target.add_argument("--shop-product-id", help="Shopee product ID from the catalog")
+    target.add_argument("--clear", action="store_true", help="remove the campaign's product")
+
+    for subparser in (meta, shopee, mapping):
         subparser.add_argument(
             "--commit", action="store_true",
             help="persist changes; without it the transaction is rolled back",
@@ -157,8 +179,21 @@ def _job_for(arguments: argparse.Namespace) -> Callable[[Session], dict]:
     if arguments.source == "meta":
         sync = sync_meta_ad_insights if arguments.level == "ad" else sync_meta_campaign_insights
         return lambda session: asyncio.run(sync(session, date_preset=arguments.date_preset))
+    if arguments.source == "map-campaign":
+        return lambda session: map_campaign_to_product(
+            session, arguments.campaign_id, None if arguments.clear else arguments.shop_product_id,
+        )
     rows = load_shopee_rows(arguments.file, arguments.map)
-    return lambda session: {"commissions": upsert_commission_report(session, rows)}
+
+    def import_report(session: Session) -> dict:
+        result = {}
+        if arguments.create_products:
+            # Products first, so the commission upsert can link to them.
+            result["products"] = upsert_products_from_report(session, rows)
+        result["commissions"] = upsert_commission_report(session, rows)
+        return result
+
+    return import_report
 
 
 def _safe_message(error: Exception) -> tuple[str, int]:
