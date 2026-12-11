@@ -13,6 +13,7 @@ Run from the project root (Hermes config: ``cwd`` = project root):
 import json
 import time
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
@@ -29,6 +30,7 @@ from src.affiliate_automation.analytics.performance import (
     AnalyticsInputError,
     summarize_ad_performance,
 )
+from src.affiliate_automation.analytics.profit import ATTRIBUTION_MODES, DEFAULT_ADS_SUB_ID_PREFIX
 from src.affiliate_automation.analytics.profit_report import build_profit_report
 from src.affiliate_automation.analytics.report import (
     ReportExecutionError,
@@ -37,6 +39,7 @@ from src.affiliate_automation.analytics.report import (
     serialize_report,
 )
 from src.affiliate_automation.models import AdCampaign, AffiliateProduct
+from src.affiliate_automation.reporting.monitoring import SpendCaps, build_monitoring
 from src.affiliate_automation.services.ads_control.engine import (
     ALL_STATUSES,
     ApprovalError,
@@ -171,25 +174,42 @@ class HermesTools:
     def commission_summary(self, start_date: str, end_date: str) -> dict:
         def run() -> dict:
             start, end = _parse_period(start_date, end_date)
-            return self._read_only(lambda session: summarize_commissions(session, start, end))
+            prefix = self._ads_sub_id_prefix()
+            return self._read_only(lambda session: summarize_commissions(
+                session, start, end, ads_sub_id_prefix=prefix,
+            ))
         return self.call("commission_summary", {"start_date": start_date, "end_date": end_date}, run)
 
-    def profit_report(self, start_date: str, end_date: str, include_daily: bool = False) -> dict:
+    def _ads_sub_id_prefix(self) -> str:
+        settings_obj = self._settings
+        if settings_obj is None:
+            from src.affiliate_automation.config import settings as settings_obj
+        return getattr(settings_obj, "ads_sub_id_prefix", DEFAULT_ADS_SUB_ID_PREFIX)
+
+    def _profit(self, start, end, *, include_daily: bool = False, attribution: str = "sub_id") -> dict:
+        if attribution not in ATTRIBUTION_MODES:
+            raise AnalyticsInputError("attribution must be one of: " + ", ".join(ATTRIBUTION_MODES))
+        prefix = self._ads_sub_id_prefix()
+        return self._read_only(lambda session: build_profit_report(
+            session, start, end, rules=DecisionRules(), include_daily=include_daily,
+            attribution=attribution, ads_sub_id_prefix=prefix,
+        ))
+
+    def profit_report(
+        self, start_date: str, end_date: str, include_daily: bool = False, attribution: str = "sub_id",
+    ) -> dict:
         def run() -> dict:
             start, end = _parse_period(start_date, end_date)
-            return self._read_only(lambda session: build_profit_report(
-                session, start, end, rules=DecisionRules(), include_daily=include_daily,
-            ))
+            return self._profit(start, end, include_daily=include_daily, attribution=attribution)
         return self.call("profit_report", {
             "start_date": start_date, "end_date": end_date, "include_daily": include_daily,
+            "attribution": attribution,
         }, run)
 
-    def recommendations(self, start_date: str, end_date: str) -> dict:
+    def recommendations(self, start_date: str, end_date: str, attribution: str = "sub_id") -> dict:
         def run() -> dict:
             start, end = _parse_period(start_date, end_date)
-            report = self._read_only(lambda session: build_profit_report(
-                session, start, end, rules=DecisionRules(),
-            ))
+            report = self._profit(start, end, attribution=attribution)
             return {
                 "period": report["period"],
                 "currency": report["currency"],
@@ -209,10 +229,41 @@ class HermesTools:
                     if product["recommendation"] is not None
                 ],
                 "decision_rules": report["decision_rules"],
+                "attribution": report["attribution"],
+                "warnings": report["warnings"],
                 "notes": report["notes"],
                 "advisory_only": True,
             }
-        return self.call("recommendations", {"start_date": start_date, "end_date": end_date}, run)
+        return self.call("recommendations", {
+            "start_date": start_date, "end_date": end_date, "attribution": attribution,
+        }, run)
+
+    def monitoring_alerts(self, start_date: str, end_date: str, attribution: str = "sub_id") -> dict:
+        def run() -> dict:
+            start, end = _parse_period(start_date, end_date)
+            if attribution not in ATTRIBUTION_MODES:
+                raise AnalyticsInputError("attribution must be one of: " + ", ".join(ATTRIBUTION_MODES))
+            settings_obj = self._settings
+            if settings_obj is None:
+                from src.affiliate_automation.config import settings as settings_obj
+            caps = SpendCaps(
+                max_campaign_daily=Decimal(str(getattr(settings_obj, "ads_max_campaign_daily_budget", 50000))),
+                max_account_daily=Decimal(str(getattr(settings_obj, "ads_max_account_daily_budget", 50000))),
+            )
+            prefix = self._ads_sub_id_prefix()
+            report = self._read_only(lambda session: build_monitoring(
+                session, start, end, caps=caps, attribution=attribution, ads_sub_id_prefix=prefix,
+            ))
+            return {
+                "period": report["period"],
+                "alerts": report["alerts"],
+                "kpis": report["kpis"],
+                "caps": report["caps"],
+                "advisory_only": True,
+            }
+        return self.call("monitoring_alerts", {
+            "start_date": start_date, "end_date": end_date, "attribution": attribution,
+        }, run)
 
     def list_approvals(self, status: str | None = None, limit: int = 20) -> dict:
         def run() -> dict:
@@ -260,16 +311,28 @@ def create_server(tools: HermesTools | None = None) -> MCPServer:
         return tools.commission_summary(start_date, end_date)
 
     @server.tool(annotations=READ_ONLY)
-    def profit_report(start_date: str, end_date: str, include_daily: bool = False) -> dict:
+    def profit_report(
+        start_date: str, end_date: str, include_daily: bool = False, attribution: str = "sub_id",
+    ) -> dict:
         """Product profit: spend vs commission revenue, net profit, ROAS, break-even CPC,
-        attribution caveats and advisory recommendations."""
-        return tools.profit_report(start_date, end_date, include_daily)
+        ads vs organic commission split, attribution caveats and advisory recommendations.
+
+        attribution: "sub_id" (default) counts only commissions from ads-tagged links;
+        "product" counts every commission of the product (upper bound)."""
+        return tools.profit_report(start_date, end_date, include_daily, attribution)
 
     @server.tool(annotations=READ_ONLY)
-    def recommendations(start_date: str, end_date: str) -> dict:
+    def recommendations(start_date: str, end_date: str, attribution: str = "sub_id") -> dict:
         """Advisory scale/maintain/stop/insufficient_data decision per advertised product,
         with reasons and the numbers behind them. Never applied automatically."""
-        return tools.recommendations(start_date, end_date)
+        return tools.recommendations(start_date, end_date, attribution)
+
+    @server.tool(annotations=READ_ONLY)
+    def monitoring_alerts(start_date: str, end_date: str, attribution: str = "sub_id") -> dict:
+        """Monitoring alerts for the period, most severe first: loss-making products,
+        spend above budget or policy caps, stale data, unmapped spend and attribution
+        warnings, plus headline KPIs. Read-only; nothing is changed."""
+        return tools.monitoring_alerts(start_date, end_date, attribution)
 
     @server.tool(annotations=READ_ONLY)
     def list_approvals(status: str | None = None, limit: int = 20) -> dict:

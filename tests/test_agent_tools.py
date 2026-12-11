@@ -42,7 +42,8 @@ def sqlite_session():
                                      spend=Decimal("60000"), impressions=2000, clicks=80))
                 db.add(AffiliateCommission(order_ref=f"O{day}", product_id=product.id,
                                            order_date=date(2026, 12, day), commission_status="completed",
-                                           estimated_commission=Decimal("100000"), currency="IDR"))
+                                           estimated_commission=Decimal("100000"), currency="IDR",
+                                           sub_ids="meta_c1"))
             db.add(AffiliateCommission(order_ref="OX", product_id=product.id, order_date=date(2026, 12, 9),
                                        commission_status="Cancelled", estimated_commission=Decimal("5000"),
                                        currency="IDR"))
@@ -76,6 +77,7 @@ def test_server_exposes_only_read_only_tools():
     assert {tool.name for tool in tools} == {
         "performance_report", "list_campaigns", "commission_summary",
         "profit_report", "recommendations", "list_approvals", "meta_readiness",
+        "monitoring_alerts",
     }
     assert all(tool.annotations.read_only_hint for tool in tools)
     assert not any(tool.annotations.destructive_hint for tool in tools)
@@ -204,3 +206,23 @@ def test_list_approvals_tool_is_read_only_listing(sqlite_session):
     for arguments in ({"status": "bogus"}, {"limit": 0}, {"limit": 101}):
         with pytest.raises(ToolError):
             asyncio.run(server.call_tool("list_approvals", arguments))
+
+
+def test_monitoring_alerts_tool_flags_loss_and_caps(sqlite_session):
+    from types import SimpleNamespace
+
+    settings = SimpleNamespace(
+        db_name="hermes_affiliate_staging", ads_sub_id_prefix="meta",
+        ads_max_campaign_daily_budget=50000, ads_max_account_daily_budget=50000,
+    )
+    server = create_server(SqliteRunnerTools(sqlite_session, log_path=None, settings_obj=settings))
+
+    result = call(server, "monitoring_alerts", {"start_date": "2026-12-08", "end_date": "2026-12-10"})
+
+    codes = [alert["code"] for alert in result["alerts"]]
+    # Fixture spends Rp60.000/day against the Rp50.000 caps.
+    assert codes.count("campaign_over_cap") == 3
+    assert codes.count("account_over_cap") == 3
+    assert result["alerts"][0]["severity"] == "critical"
+    assert result["advisory_only"] is True
+    assert result["kpis"]["spend"] == "180000.00"
