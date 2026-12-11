@@ -51,7 +51,8 @@ semua hal berikut dibuktikan:
   atribusi per produk selesai (revenue, net profit, ROAS, break-even CPC,
   rekomendasi scale/maintain/stop, CLI `profit_report`, `map-campaign`).
   Menunggu validasi data nyata; lihat `spec/SPEC-profit-engine-v1.md`.
-- Phase 4 — Hermes Agent & MCP: MCP server stdio hanya-baca (7 tool termasuk
+- Phase 4 — Hermes Agent & MCP: MCP server stdio hanya-baca (8 tool termasuk
+  `monitoring_alerts` dan
   `list_approvals`) dan ringkasan profit harian untuk cron Hermes. Belum
   didaftarkan di `config.yaml` Hermes dan cron belum dijadwalkan; keduanya
   menunggu izin pengguna. Lihat `spec/SPEC-hermes-mcp-v1.md`.
@@ -60,6 +61,12 @@ semua hal berikut dibuktikan:
   selama `ENABLE_META_WRITE=false`. Kill switch fail-closed di
   `control/kill_switch.json` (diabaikan git). Belum ada request yang dibuat di
   staging. Lihat `spec/SPEC-ads-control-v1.md`.
+- Phase 3 V1.1 — komisi iklan vs organik: kolom `traffic_channel`/`sub_ids`,
+  migration `0002_commission_traffic_source` **ditulis tetapi belum
+  dijalankan** (perlu persetujuan), prefix Sub ID iklan `ADS_SUB_ID_PREFIX`
+  (default `meta`). Profit engine default `--attribution sub_id`.
+- Phase 6 — Monitoring, Dashboard & Reporting: V1 selesai (`reporting/`,
+  `reports/` diabaikan git). Lihat `spec/SPEC-monitoring-reporting-v1.md`.
 - CLI menghasilkan JSON dari data performa yang sudah tersimpan; mendukung
   rentang tanggal, pengelompokan campaign/ad, dan filter campaign opsional.
 - CLI menargetkan `hermes_affiliate_staging`, memverifikasi nama database aktif,
@@ -189,7 +196,7 @@ berdasarkan asumsi tanpa spesifikasi dan keputusan produk.
 | Phase 3 — Affiliate Intelligence & Profit Engine | Kaitan kampanye↔produk dan biaya↔komisi; revenue, net profit, ROAS, break-even; analisis produk/kampanye; rekomendasi scale/maintain/stop dengan rule-based engine. | Profit Engine V1 (atribusi per produk) selesai dengan data tiruan. Menunggu validasi data nyata; atribusi per klik menunggu header ekspor Shopee. |
 | Phase 4 — Hermes Agent & MCP Integration | Agent ke API internal, MCP server dan tools baca kampanye/insights/komisi/profit/rekomendasi, scheduler, agent memory, execution logs. | V1 selesai: MCP server stdio hanya-baca dan ringkasan profit harian untuk cron. Belum didaftarkan di Hermes Agent; cron belum dijadwalkan. |
 | Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | V1 selesai tanpa Meta write (`services/ads_control/`): policy, budget guard, approval, kedaluwarsa, audit trail, kill switch. Eksekusi `blocked` selama `ENABLE_META_WRITE=false`; Meta write butuh izin terpisah. |
-| Phase 6 — Monitoring, Dashboard & Reporting | Dashboard afiliasi/Meta/Shopee/net profit, ranking produk, alert rugi dan budget, Grafana/Prometheus atau internal, laporan harian/mingguan. | Belum dimulai. |
+| Phase 6 — Monitoring, Dashboard & Reporting | Dashboard afiliasi/Meta/Shopee/net profit, ranking produk, alert rugi dan budget, Grafana/Prometheus atau internal, laporan harian/mingguan. | V1 selesai (`reporting/`): dashboard HTML statis, alert, laporan harian/mingguan, tool MCP `monitoring_alerts`. Menunggu data nyata di staging; cron belum dijadwalkan. |
 | Phase 7 — Controlled Live Pilot | Satu produk, kreatif milik sendiri/berizin, Rp50.000/hari, approval manual, monitoring harian, validasi komisi, evaluasi profit, uji pause/stop. | Belum dimulai; bergantung pada Phase 3, 5, dan 6. |
 
 ### Urutan kerja yang disarankan

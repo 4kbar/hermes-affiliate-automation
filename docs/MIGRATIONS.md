@@ -21,6 +21,15 @@ menangani perubahan index.
 Untuk membatalkan revision index, gunakan `alembic downgrade -1`. Operasi ini
 tidak menghapus data aplikasi.
 
+Revision `0002_commission_traffic_source` menambahkan kolom nullable
+`affiliate_commissions.traffic_channel` (VARCHAR 60) dan `sub_ids`
+(VARCHAR 255) untuk memisahkan komisi iklan dan organik. Bersifat aditif,
+tidak menulis ulang data; baris lama bernilai NULL (channel `unknown`).
+Downgrade menghapus kedua kolom. **Belum dijalankan di staging** — memerlukan
+backup dan persetujuan eksplisit. Setelah dijalankan, impor ulang ekspor
+Shopee agar kolom terisi. Pratinjau SQL tanpa koneksi:
+`alembic upgrade 0001_daily_performance_identity:0002_commission_traffic_source --sql`.
+
 ## Catatan Eksekusi di Staging
 
 Pada 2026-12-09, revision `0001_daily_performance_identity` diterapkan ke

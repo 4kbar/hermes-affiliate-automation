@@ -208,6 +208,24 @@ Alur kerja operator (setiap langkah tulis berjalan dry-run dulu; tambahkan
 memakai guard staging, pemeriksaan `current_database()`, dan transaksi
 `READ ONLY` yang sama dengan laporan performa, serta tidak menghubungi Meta.
 
+### Komisi iklan vs organik
+
+Default `--attribution sub_id`: hanya komisi yang Sub ID-nya diawali
+`ADS_SUB_ID_PREFIX` (default `meta`) dihitung sebagai revenue iklan untuk
+ROAS, net profit, break-even, dan rekomendasi. Komisi lain tampil sebagai
+`revenue_non_ads` per produk dan di `channels` (`ads`/`organic`/`unknown`).
+`--attribution product` mengembalikan perilaku V1 (semua komisi produk, ROAS
+batas atas). `business_totals` membandingkan seluruh spend dengan seluruh
+komisi tidak batal.
+
+Saat membuat tautan afiliasi untuk iklan Meta, isi Sub ID pertama dengan
+awalan `meta`, misalnya `meta_<ID kampanye>`. Tanpa tag, laporan memberi
+peringatan dan revenue iklan bernilai nol.
+
+Prasyarat: migration `0002_commission_traffic_source` sudah dijalankan pada
+staging (`alembic upgrade head`, memerlukan persetujuan), lalu ekspor Shopee
+diimpor ulang agar `Platform`/`Tag_link` tersimpan.
+
 Isi laporan:
 
 - `products`: per produk — spend, impresi, klik, CTR, CPC, CPM, `revenue`
@@ -245,9 +263,9 @@ Shopee asli.
 ## Hermes Agent & MCP (Phase 4)
 
 Spesifikasi: [SPEC-hermes-mcp-v1.md](../spec/SPEC-hermes-mcp-v1.md). MCP server
-`agent_tools/server.py` memberi Hermes Agent enam tool **hanya-baca**:
+`agent_tools/server.py` memberi Hermes Agent delapan tool **hanya-baca**:
 `performance_report`, `list_campaigns`, `commission_summary`, `profit_report`,
-`recommendations`, dan `meta_readiness`. Semua tool database memakai guard
+`recommendations`, `monitoring_alerts`, `list_approvals`, dan `meta_readiness`. Semua tool database memakai guard
 staging dan transaksi `READ ONLY` yang sama dengan CLI laporan; tidak ada tool
 yang menulis data atau mengubah iklan.
 
@@ -288,6 +306,28 @@ Mode no-agent tidak memakai LLM: stdout dikirim apa adanya, stdout kosong tidak
 mengirim apa pun, dan kode keluar non-nol mengirim peringatan error. Tambahkan
 `--alerts-only` di `ARGS` launcher agar pesan hanya terkirim bila ada produk
 `stop` atau merugi.
+
+## Monitoring, Dashboard & Reporting (Phase 6)
+
+Spesifikasi: [SPEC-monitoring-reporting-v1.md](../spec/SPEC-monitoring-reporting-v1.md).
+Semua subperintah hanya-baca terhadap staging dan memakai guard yang sama
+dengan laporan lain.
+
+```powershell
+# Dashboard HTML mandiri (default: reports\dashboard-<start>_<end>.html)
+.venv\Scripts\python.exe -m src.affiliate_automation.reporting.cli dashboard --start-date 2026-11-10 --end-date 2026-12-09
+
+# Laporan teks harian (kemarin) atau mingguan (7 hari terakhir)
+.venv\Scripts\python.exe -m src.affiliate_automation.reporting.cli report --period weekly
+
+# Alert JSON; --fail-on-critical keluar dengan kode 3 bila ada alert kritis
+.venv\Scripts\python.exe -m src.affiliate_automation.reporting.cli alerts --start-date 2026-12-01 --end-date 2026-12-09 --fail-on-critical
+```
+
+Batas alert spend memakai `ADS_MAX_CAMPAIGN_DAILY_BUDGET` dan
+`ADS_MAX_ACCOUNT_DAILY_BUDGET` (default Rp50.000/hari). Semua subperintah
+menerima `--attribution sub_id|product`. File di `reports/` berisi data akun:
+jangan dibagikan atau di-commit (folder diabaikan git).
 
 ## Approval & Ads Control (Phase 5)
 

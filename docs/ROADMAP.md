@@ -34,9 +34,9 @@ usaha atau waktu yang tersisa.
 | Phase 3 — Affiliate Intelligence & Profit Engine | 6,5 / 11 | `██████░░░░` 59% |
 | Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
 | Phase 5 — Approval & Ads Control Engine | 9,5 / 13 | `███████░░░` 73% |
-| Phase 6 — Monitoring, Dashboard & Reporting | 0 / 10 | `░░░░░░░░░░` 0% |
+| Phase 6 — Monitoring, Dashboard & Reporting | 5,5 / 10 | `██████░░░░` 55% |
 | Phase 7 — Controlled Live Pilot | 0 / 9 | `░░░░░░░░░░` 0% |
-| **Keseluruhan** | **42 / 71** | `██████░░░░` **59%** |
+| **Keseluruhan** | **47,5 / 71** | `███████░░░` **67%** |
 
 <details>
 <summary>Rincian butir per fase</summary>
@@ -52,7 +52,7 @@ komisi · ✅ upsert idempoten · ✅ pagination & error handling · ✅ integra
 test
 
 **Phase 3** — 🟡 kampanye ↔ produk (CLI `map-campaign` + katalog produk) ·
-🟡 biaya iklan ↔ komisi · ✅ ad spend · 🟡 commission revenue · 🟡 net profit ·
+🟡 biaya iklan ↔ komisi (pemisahan iklan/organik via Sub ID) · ✅ ad spend · 🟡 commission revenue · 🟡 net profit ·
 🟡 ROAS/CPC/CPM/CTR · 🟡 break-even (break-even CPC) · 🟡 analisis produk ·
 🟡 analisis kampanye · 🟡 rekomendasi scale/maintain/stop (tampil di CLI
 laporan profit) · ✅ rule-based decision engine. Semua 🟡 menunggu validasi
@@ -75,8 +75,14 @@ sampai ada izin terpisah) · ✅ policy validation · ✅ budget guard ·
 dari Meta) · ✅ approval expiration · ✅ audit trail · ✅ kill switch
 (fail-closed) · ✅ seluruh perubahan wajib persetujuan manusia
 
-**Phase 6–7** — belum dimulai; seluruh butir ⬜ (lihat bagian masing-masing
-fase di bawah).
+**Phase 6** — 🟡 dashboard afiliasi · 🟡 dashboard Meta Ads · 🟡 dashboard
+komisi Shopee · 🟡 dashboard net profit · 🟡 monitoring kampanye · 🟡 ranking
+produk · 🟡 alert iklan merugi · 🟡 alert budget · ✅ dashboard internal
+(dipilih sebagai pengganti Grafana/Prometheus) · 🟡 laporan harian & mingguan
+(belum dijadwalkan). Semua 🟡 sudah berkode dan teruji dengan data tiruan serta
+ekspor Shopee asli di database sementara; menunggu data nyata di staging.
+
+**Phase 7** — belum dimulai; seluruh butir ⬜ (lihat bagian fase di bawah).
 
 </details>
 
@@ -244,16 +250,23 @@ komisi organik ke kampanye Meta yang mempromosikan produk yang sama. Kolom
 `Tag_link1`–`Tag_link5` (Sub ID) tersedia tetapi kosong; jika tautan iklan
 Meta diberi tag, atribusi per klik dapat memakainya.
 
-Masih terbuka: validasi profit engine dengan data nyata (perlu `--commit` ke
-staging yang disetujui dan pemetaan kampanye), pemisahan komisi organik vs
-iklan (filter `Platform`/Sub ID), atribusi per klik/Sub ID
-(`affiliate_links.tracking_code` belum dipakai), dan biaya selain iklan dalam
-net profit.
+Pemisahan komisi iklan vs organik (V1.1, 2026-12-11, lihat spesifikasi):
+kolom `traffic_channel` dan `sub_ids` (migration `0002`, **belum dijalankan;
+menunggu persetujuan**), klasifikasi ads/organic/unknown dari prefix Sub ID
+(`ADS_SUB_ID_PREFIX`, default `meta`), mode `--attribution sub_id|product`
+(default `sub_id`), serta `channels`, `business_totals`, dan `warnings` di
+laporan. Diuji pada ekspor asli di database SQLite sementara: 1.269 komisi
+tidak batal seluruhnya `organic` (Shopee Video), komisi iklan Rp0.
+
+Masih terbuka: validasi profit engine dengan data nyata (perlu migration
+`0002` dan `--commit` ke staging yang disetujui, pemetaan kampanye, dan
+kampanye dengan tautan bertag), atribusi Sub ID ke kampanye tertentu, dan
+biaya selain iklan dalam net profit.
 
 ## Phase 4 — Hermes Agent & MCP Integration
 
 **Status: V1 selesai; menunggu pendaftaran di Hermes Agent.** MCP server stdio
-hanya-baca (`agent_tools/server.py`) dengan enam tool: performa, kampanye,
+hanya-baca (`agent_tools/server.py`) dengan enam tool awal: performa, kampanye,
 komisi, profit, rekomendasi, dan kesiapan Meta. Log eksekusi JSONL tanpa isi
 hasil. Ringkasan profit harian untuk cron Hermes mode no-agent. Scheduler,
 memory, dan pengiriman Telegram memakai fitur bawaan Hermes Agent. Spesifikasi:
@@ -287,11 +300,33 @@ saat ini sengaja menolak `ENABLE_META_WRITE=true`.
 
 ## Phase 6 — Monitoring, Dashboard & Reporting
 
-**Status: belum dimulai; baru tersedia health check dan log JSON.** Cakupan:
-dashboard performa afiliasi, Meta Ads, komisi Shopee, dan net profit;
-monitoring kampanye; ranking performa produk; alert untuk iklan merugi dan
-kampanye yang melewati batas budget; Grafana/Prometheus atau dashboard
-internal; laporan performa harian dan mingguan.
+**Status: V1 selesai; menunggu data nyata di staging.** Spesifikasi:
+[SPEC-monitoring-reporting-v1.md](../spec/SPEC-monitoring-reporting-v1.md).
+Modul `reporting/` hanya-baca:
+
+- `reporting.cli dashboard`: satu file HTML mandiri di `reports/` (diabaikan
+  git) — KPI (komisi total/iklan/non-iklan, spend, net iklan, ROAS, net
+  bisnis), alert, grafik spend vs komisi harian, 10 produk teratas, ranking
+  produk, monitoring kampanye, dan sumber komisi. Dashboard internal dipilih
+  karena API belum berautentikasi; Grafana/Prometheus ditunda.
+- Alert: `loss_making`, `negative_net`, `campaign_over_cap`,
+  `account_over_cap`, `campaign_over_budget`, `stale_spend`,
+  `unmapped_spend`, dan peringatan atribusi. `reporting.cli alerts
+  --fail-on-critical` keluar dengan kode 3 untuk cron.
+- `reporting.cli report --period daily|weekly`: laporan teks dengan perubahan
+  terhadap periode sebelumnya, 5 produk teratas, dan alert.
+- Tool MCP `monitoring_alerts`.
+- Diuji dengan ekspor Shopee asli di SQLite sementara (Rp3,59 juta komisi
+  organik, 30 hari) dan skenario simulasi spend untuk alert; 15 tes baru.
+
+Masih terbuka: data nyata di staging (migration `0002` dan impor), penjadwalan
+laporan/alert lewat cron Hermes (perlu izin), dan Grafana/Prometheus bila
+nanti dibutuhkan.
+
+Cakupan awal fase: dashboard performa afiliasi, Meta Ads, komisi Shopee, dan
+net profit; monitoring kampanye; ranking performa produk; alert untuk iklan
+merugi dan kampanye yang melewati batas budget; Grafana/Prometheus atau
+dashboard internal; laporan performa harian dan mingguan.
 
 ## Phase 7 — Controlled Live Pilot
 

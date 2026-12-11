@@ -1,5 +1,33 @@
 # Catatan Perubahan
 
+## 2026-12-11 — Monitoring, Dashboard & Reporting Phase 6 (V1)
+
+- Modul `reporting/`: `monitoring.py` (KPI, deret harian, ranking produk,
+  monitoring kampanye, aturan alert murni, laporan teks), `html.py`
+  (dashboard HTML mandiri: grafik SVG, tooltip, tabel alternatif, mode gelap,
+  semua data di-escape), dan `cli.py` (`dashboard`, `report`, `alerts`).
+- Alert: produk rugi/STOP, spend melewati batas kebijakan per kampanye dan per
+  akun, spend melewati budget harian kampanye, data spend basi, spend tanpa
+  pemetaan, dan peringatan atribusi.
+- Tool MCP hanya-baca `monitoring_alerts`. `reports/` diabaikan git.
+- 15 tes baru; seluruh suite 279 lulus.
+
+## 2026-12-11 — Pemisahan komisi iklan vs organik (Profit Engine V1.1)
+
+- Kolom `affiliate_commissions.traffic_channel` dan `sub_ids` beserta
+  migration aditif `0002_commission_traffic_source` (belum dijalankan).
+- Importer menyimpan `Platform` dan `Tag_link1`–`Tag_link5` dari ekspor asli,
+  serta kolom `Platform`/`Sub ID` pada laporan umum.
+- `commission_channel` mengklasifikasikan komisi menjadi ads/organic/unknown
+  berdasarkan prefix Sub ID `ADS_SUB_ID_PREFIX` (default `meta`).
+- Profit engine: mode `sub_id` (default, hanya komisi iklan untuk ROAS) dan
+  `product` (perilaku V1); output `channels`, `business_totals`, `warnings`,
+  `revenue_non_ads`. CLI `--attribution`; tool MCP `profit_report` dan
+  `recommendations` menerima `attribution`; ringkasan komisi menambah
+  `by_channel`/`by_source`; digest harian menampilkan komisi non-iklan dan
+  peringatan.
+- 16 tes baru.
+
 ## 2026-12-11 — Profil ekspor asli Shopee Affiliate
 
 - Parser mengenali ekspor asli `AffiliateCommissionReport_*.csv` (header
