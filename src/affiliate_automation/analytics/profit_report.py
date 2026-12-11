@@ -14,7 +14,11 @@ from sqlalchemy.orm import Session
 
 from src.affiliate_automation.analytics.decisions import DecisionRules, recommend
 from src.affiliate_automation.analytics.performance import AnalyticsInputError
-from src.affiliate_automation.analytics.profit import summarize_product_profit
+from src.affiliate_automation.analytics.profit import (
+    ATTRIBUTION_MODES,
+    DEFAULT_ADS_SUB_ID_PREFIX,
+    summarize_product_profit,
+)
 from src.affiliate_automation.analytics.report import (
     ReportExecutionError,
     ReportSafetyError,
@@ -47,6 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--start-date", required=True, type=_iso_date, help="inclusive start date (YYYY-MM-DD)")
     parser.add_argument("--end-date", required=True, type=_iso_date, help="inclusive end date (YYYY-MM-DD)")
     parser.add_argument("--include-daily", action="store_true", help="include daily spend/revenue series")
+    parser.add_argument(
+        "--attribution", choices=ATTRIBUTION_MODES, default="sub_id",
+        help="sub_id: only commissions from ads-tagged links count as revenue (default); "
+        "product: every commission of the product (upper bound)",
+    )
     rules = parser.add_argument_group("decision rules")
     rules.add_argument("--min-spend-days", type=int, default=_DEFAULT_RULES.min_spend_days)
     rules.add_argument("--min-total-spend", type=_decimal_arg, default=_DEFAULT_RULES.min_total_spend)
@@ -84,9 +93,14 @@ def build_profit_report(
     *,
     rules: DecisionRules,
     include_daily: bool = False,
+    attribution: str = "sub_id",
+    ads_sub_id_prefix: str = DEFAULT_ADS_SUB_ID_PREFIX,
 ) -> dict:
     """Profit summary plus one advisory recommendation per advertised product."""
-    report = summarize_product_profit(session, start_date, end_date)
+    report = summarize_product_profit(
+        session, start_date, end_date,
+        attribution=attribution, ads_sub_id_prefix=ads_sub_id_prefix,
+    )
     by_product: dict[int, dict | None] = {}
     for product in report["products"]:
         if product["attribution"] == "no_campaign":
@@ -127,6 +141,10 @@ def main(
             engine=engine_obj,
             summarize=lambda session, start, end, **_: build_profit_report(
                 session, start, end, rules=rules, include_daily=arguments.include_daily,
+                attribution=arguments.attribution,
+                ads_sub_id_prefix=getattr(
+                    settings_obj, "ads_sub_id_prefix", DEFAULT_ADS_SUB_ID_PREFIX,
+                ),
             ),
         )
     except (AnalyticsInputError, ReportSafetyError) as exc:

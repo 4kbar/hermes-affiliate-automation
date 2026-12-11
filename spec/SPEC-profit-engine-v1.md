@@ -77,8 +77,43 @@ ini), `orders`. Rasio dengan penyebut nol bernilai `null`.
 - Unit test rule engine untuk setiap keputusan dan batas ambang.
 - Tes CLI memakai engine/session tiruan; tidak ada koneksi database nyata.
 
+## V1.1 — Pemisahan Komisi Iklan vs Organik (2026-12-11)
+
+Latar: ekspor asli Shopee (Okt–Des 2026) menunjukkan seluruh komisi yang tidak
+batal berasal dari `Platform = Shopeevideo-Shopee` (organik). Atribusi per
+produk V1 akan membebankan komisi itu ke kampanye Meta untuk produk yang sama.
+
+Keputusan:
+
+1. **Data sumber disimpan.** Kolom baru `affiliate_commissions.traffic_channel`
+   (`Platform`) dan `affiliate_commissions.sub_ids` (`Tag_link1`–`Tag_link5`,
+   dipisah koma) lewat migration aditif `0002_commission_traffic_source`
+   (nullable, tanpa menulis ulang data). Upsert tidak menimpa nilai yang ada
+   dengan NULL.
+2. **Klasifikasi saat analisis** (`commission_channel`), sehingga aturan dapat
+   berubah tanpa impor ulang:
+   - `ads`: salah satu Sub ID diawali prefix iklan (`ADS_SUB_ID_PREFIX`,
+     default `meta`, tanpa membedakan huruf besar/kecil);
+   - `organic`: sumber diketahui (Platform atau Sub ID lain) tetapi bukan
+     tautan iklan;
+   - `unknown`: tanpa informasi sumber (baris lama/laporan umum).
+3. **Mode atribusi** `--attribution`:
+   - `sub_id` (default): revenue, net profit, ROAS, break-even, dan rekomendasi
+     hanya memakai komisi `ads`. Komisi lain tampil sebagai `revenue_non_ads`
+     per produk.
+   - `product`: perilaku V1 (semua komisi produk; ROAS batas atas).
+4. **Output tambahan:** `attribution`, `channels` (ads/organic/unknown),
+   `business_totals` (seluruh spend vs seluruh komisi tidak batal),
+   `warnings` (spend tanpa komisi bertag; komisi tanpa sumber). Ringkasan
+   komisi menambah `by_channel` dan `by_source`.
+
+Konsekuensi operasional: tautan afiliasi yang dipakai di iklan Meta wajib
+diberi Sub ID berawalan `meta` (mis. `meta_<id kampanye>`); tanpa itu, mode
+default melaporkan revenue iklan nol dan memberi peringatan.
+
 ## Di Luar Cakupan V1
 
-- Atribusi per klik/Sub ID (menunggu header ekspor Shopee asli).
+- Atribusi per klik ke kampanye tertentu (Sub ID → kampanye); V1.1 hanya
+  memisahkan iklan vs non-iklan, lalu tetap mengatribusikan per produk.
 - Biaya selain iklan (pajak, biaya platform) dalam net profit.
 - Eksekusi otomatis rekomendasi (Phase 5).

@@ -90,6 +90,8 @@ def upsert_commission_report(
             "validated_commission": row.validated_commission,
             "order_date": row.order_date,
             "currency": row.currency,
+            "traffic_channel": row.traffic_channel,
+            "sub_ids": row.sub_ids,
         }
         if matched_product_id is not None:
             values["product_id"] = matched_product_id
@@ -105,6 +107,10 @@ def upsert_commission_report(
             ),
             "order_date": func.coalesce(excluded.order_date, AffiliateCommission.order_date),
             "currency": excluded.currency,
+            "traffic_channel": func.coalesce(
+                excluded.traffic_channel, AffiliateCommission.traffic_channel,
+            ),
+            "sub_ids": func.coalesce(excluded.sub_ids, AffiliateCommission.sub_ids),
         }
         if matched_product_id is not None:
             updates["product_id"] = excluded.product_id

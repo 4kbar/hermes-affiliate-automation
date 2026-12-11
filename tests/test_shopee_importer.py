@@ -278,3 +278,47 @@ def test_commission_upsert_refuses_non_staging_postgresql_before_writing(databas
     with pytest.raises(ShopeeIngestionError, match="restricted to hermes_affiliate_staging"):
         upsert_commission_report(session, [])
     assert session.statements == []
+
+
+def test_native_shopee_export_keeps_platform_and_sub_ids():
+    header = _NATIVE_HEADER.rstrip("\n") + ",Tag_link1,Tag_link2,Tag_link3,Tag_link4,Tag_link5,Platform\n"
+    content = (
+        header
+        + "S1,Selesai,1,P,1,,2026-12-01 10:00:00,10,10,Selesai,meta_c1,,adset2,,,Others\n"
+        + "S2,Selesai,1,P,2,,2026-12-01 10:00:00,10,10,Selesai,,,,,,Shopeevideo-Shopee\n"
+    ).encode("utf-8-sig")
+
+    rows = parse_commission_report(content, "report.csv")
+
+    assert (rows[0].sub_ids, rows[0].traffic_channel) == ("meta_c1,adset2", "Others")
+    assert (rows[1].sub_ids, rows[1].traffic_channel) == (None, "Shopeevideo-Shopee")
+
+
+def test_generic_report_reads_platform_and_sub_id_columns():
+    rows = parse_commission_report(
+        b"Order ID,Commission Status,Commission,Platform,Sub ID\nG1,valid,5,Facebook,meta_c9\n",
+        "report.csv",
+    )
+    assert (rows[0].traffic_channel, rows[0].sub_ids) == ("Facebook", "meta_c9")
+
+
+def test_commission_upsert_stores_source_and_keeps_it_when_missing():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=[AffiliateProduct.__table__, AffiliateCommission.__table__])
+    try:
+        with Session(engine) as session, session.begin():
+            tagged = parse_commission_report(
+                b"Order ID,Commission Status,Commission,Platform,Sub ID\nU1,estimated,5,Others,meta_c1\n",
+                "report.csv",
+            )
+            upsert_commission_report(session, tagged)
+            untagged = parse_commission_report(
+                b"Order ID,Commission Status,Commission\nU1,validated,6\n", "report.csv",
+            )
+            upsert_commission_report(session, untagged)
+            session.flush()
+            stored = session.scalar(select(AffiliateCommission))
+            assert (stored.traffic_channel, stored.sub_ids) == ("Others", "meta_c1")
+            assert stored.estimated_commission == Decimal("6")
+    finally:
+        engine.dispose()

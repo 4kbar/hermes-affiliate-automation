@@ -91,3 +91,18 @@ def test_main_failure_exits_nonzero_with_safe_message(capsys):
 
     assert main([], tools=tools, today=date(2026, 12, 10)) == 1
     assert "restricted to the staging database" in capsys.readouterr().err
+
+
+def test_digest_shows_non_ads_commission_and_warnings():
+    data = report(product("Kettle", "maintain", "1.2000", "20000.00"))
+    data["channels"] = {
+        "ads": {"orders": 1, "revenue": "100000.00"},
+        "organic": {"orders": 3, "revenue": "250000.50"},
+        "unknown": {"orders": 1, "revenue": "50000.00"},
+    }
+    data["warnings"] = ["Tag the affiliate links used in ads."]
+
+    message = build_digest(data)
+
+    assert "Komisi non-iklan (organik/tak diketahui): IDR 300.000" in message
+    assert "Perhatian: Tag the affiliate links used in ads." in message

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from src.affiliate_automation.analytics.performance import AnalyticsInputError
 from src.affiliate_automation.analytics.profit import (
+    commission_channel,
     is_cancelled,
     profit_metrics,
     summarize_product_profit,
@@ -29,12 +30,14 @@ def spend(campaign, day, amount, impressions=1000, clicks=50, ad_id=None):
     )
 
 
-def commission(ref, product, day, estimated, validated=None, status="completed", currency="IDR"):
+def commission(ref, product, day, estimated, validated=None, status="completed", currency="IDR",
+               sub_ids="meta_c1", channel="Others"):
+    """A commission from an ads-tagged link unless sub_ids/channel say otherwise."""
     return AffiliateCommission(
         order_ref=ref, product_id=product.id if product else None, order_date=day,
         commission_status=status, estimated_commission=Decimal(estimated),
         validated_commission=Decimal(validated) if validated is not None else None,
-        currency=currency,
+        currency=currency, sub_ids=sub_ids, traffic_channel=channel,
     )
 
 
@@ -132,8 +135,14 @@ def test_nothing_is_dropped_silently(session):
     result = summarize_product_profit(session, D8, D10)
 
     assert result["unmapped_campaigns"] == {"meta_campaign_ids": ["3001"], "spend": Decimal("15000.00")}
-    assert result["products_without_campaign"] == {"orders": 1, "revenue": Decimal("10000.00")}
-    assert result["unattributed_commissions"] == {"orders": 1, "revenue": Decimal("7000.00")}
+    assert result["products_without_campaign"] == {
+        "orders": 1, "revenue": Decimal("10000.00"),
+        "orders_non_ads": 0, "revenue_non_ads": Decimal("0"),
+    }
+    assert result["unattributed_commissions"] == {
+        "orders": 1, "revenue": Decimal("7000.00"),
+        "orders_non_ads": 0, "revenue_non_ads": Decimal("0"),
+    }
     assert result["excluded"] == {"cancelled_orders": 1, "undated_orders_all_time": 1}
     assert by_key(result["campaigns"], "meta_campaign_id", "3001")["attribution"] == "unmapped"
     assert result["notes"]
@@ -279,3 +288,128 @@ def test_profit_cli_rejects_reversed_dates():
     with pytest.raises(SystemExit) as exit_info:
         profit_report.parse_arguments(["--start-date", "2026-12-09", "--end-date", "2026-12-01"])
     assert exit_info.value.code == 2
+
+
+# -- ads vs organic separation ------------------------------------------------
+
+
+def _channel_session():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    db = Session(engine)
+    product = AffiliateProduct(product_name="Masker", shop_product_id="900")
+    db.add(product)
+    db.flush()
+    campaign = AdCampaign(meta_campaign_id="5001", campaign_name="C", product_id=product.id, currency="IDR")
+    db.add(campaign)
+    db.flush()
+    db.add(spend(campaign, D8, "100000"))
+    db.add_all([
+        commission("ADS", product, D8, "150000", sub_ids="Meta_c5001"),
+        commission("VIDEO", product, D8, "400000", sub_ids=None, channel="Shopeevideo-Shopee"),
+        commission("OTHER", product, D8, "20000", sub_ids="tiktok1", channel="Others"),
+        commission("LEGACY", product, D8, "30000", sub_ids=None, channel=None),
+        commission("CXL", product, D8, "99000", sub_ids="meta_x", status="Dibatalkan"),
+    ])
+    db.commit()
+    return engine, db
+
+
+@pytest.mark.parametrize(("sub_ids", "channel", "expected"), [
+    ("meta_c1", "Others", "ads"),
+    ("x,META-2", None, "ads"),
+    (None, "Shopeevideo-Shopee", "organic"),
+    ("tiktok", None, "organic"),
+    (None, None, "unknown"),
+    ("", "  ", "unknown"),
+])
+def test_commission_channel(sub_ids, channel, expected):
+    assert commission_channel(sub_ids, channel, "meta") == expected
+
+
+def test_sub_id_mode_counts_only_ads_commissions():
+    engine, db = _channel_session()
+    try:
+        result = summarize_product_profit(db, D8, D10)
+    finally:
+        db.close(); engine.dispose()
+
+    product = result["products"][0]
+    assert product["revenue"] == Decimal("150000.00")
+    assert product["revenue_non_ads"] == Decimal("450000.00")
+    assert product["orders_non_ads"] == 3
+    assert product["roas"] == Decimal("1.5000")
+    assert result["channels"]["ads"] == {"orders": 1, "revenue": Decimal("150000.00")}
+    assert result["channels"]["organic"] == {"orders": 2, "revenue": Decimal("420000.00")}
+    assert result["channels"]["unknown"] == {"orders": 1, "revenue": Decimal("30000.00")}
+    assert result["business_totals"] == {
+        "spend": Decimal("100000.00"),
+        "commission": Decimal("600000.00"),
+        "net_profit": Decimal("500000.00"),
+    }
+    assert result["attribution"] == {"mode": "sub_id", "ads_sub_id_prefix": "meta"}
+    assert any("no source information" in warning for warning in result["warnings"])
+
+
+def test_product_mode_keeps_v1_upper_bound():
+    engine, db = _channel_session()
+    try:
+        result = summarize_product_profit(db, D8, D10, attribution="product")
+    finally:
+        db.close(); engine.dispose()
+
+    product = result["products"][0]
+    assert product["revenue"] == Decimal("600000.00")
+    assert product["revenue_non_ads"] == Decimal("0")
+    assert result["warnings"] == []
+
+
+def test_untagged_spend_warns_and_custom_prefix_applies():
+    engine, db = _channel_session()
+    try:
+        untagged = summarize_product_profit(db, D8, D10, ads_sub_id_prefix="fb")
+        tiktok = summarize_product_profit(db, D8, D10, ads_sub_id_prefix="tiktok")
+    finally:
+        db.close(); engine.dispose()
+
+    assert untagged["products"][0]["revenue"] == Decimal("0")
+    assert any("no commission carries a Sub ID" in warning for warning in untagged["warnings"])
+    assert tiktok["products"][0]["revenue"] == Decimal("20000.00")
+
+
+def test_invalid_attribution_arguments_are_rejected(session):
+    with pytest.raises(AnalyticsInputError):
+        summarize_product_profit(session, D8, D10, attribution="click")
+    with pytest.raises(AnalyticsInputError):
+        summarize_product_profit(session, D8, D10, ads_sub_id_prefix=" ")
+
+
+def test_profit_cli_passes_attribution_and_prefix(monkeypatch, capsys):
+    captured = {}
+
+    def fake_build(session, start, end, **kwargs):
+        captured.update(kwargs)
+        return {}
+
+    def fake_execute(arguments, *, configured_database, engine, summarize):
+        return summarize(None, arguments.start_date, arguments.end_date)
+
+    monkeypatch.setattr(profit_report, "execute_report", fake_execute)
+    monkeypatch.setattr(profit_report, "build_profit_report", fake_build)
+
+    code = profit_report.main(
+        ["--start-date", "2026-12-01", "--end-date", "2026-12-09", "--attribution", "product"],
+        settings_obj=SimpleNamespace(db_name="hermes_affiliate_staging", ads_sub_id_prefix="fb"),
+        engine_obj=SimpleNamespace(),
+    )
+
+    assert code == 0
+    assert captured["attribution"] == "product"
+    assert captured["ads_sub_id_prefix"] == "fb"
+
+
+def test_profit_cli_rejects_unknown_attribution():
+    with pytest.raises(SystemExit):
+        profit_report.parse_arguments(
+            ["--start-date", "2026-12-01", "--end-date", "2026-12-09", "--attribution", "click"]
+        )

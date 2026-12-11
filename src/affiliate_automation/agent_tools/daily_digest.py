@@ -48,6 +48,14 @@ def build_digest(report: dict, *, alerts_only: bool = False) -> str:
         f"Spend {_money(totals['spend'], currency)} · Komisi {_money(totals['revenue'], currency)}"
         f" · Net {_money(totals['net_profit'], currency)} · ROAS {totals['roas'] or '-'}",
     ]
+    channels = report.get("channels") or {}
+    non_ads = [channels[name] for name in ("organic", "unknown") if name in channels]
+    if non_ads and any(item["orders"] for item in non_ads):
+        non_ads_revenue = sum((Decimal(str(item["revenue"])) for item in non_ads), Decimal("0"))
+        lines.append(
+            f"Komisi non-iklan (organik/tak diketahui): {_money(non_ads_revenue, currency)}"
+            " — tidak dihitung dalam ROAS."
+        )
     shown = flagged if alerts_only else products
     for product in shown:
         recommendation = product.get("recommendation") or {}
@@ -64,6 +72,8 @@ def build_digest(report: dict, *, alerts_only: bool = False) -> str:
             f"Perhatian: {len(unmapped['meta_campaign_ids'])} kampanye belum dipetakan ke produk"
             f" (spend {_money(unmapped['spend'], currency)})."
         )
+    for warning in report.get("warnings") or []:
+        lines.append(f"Perhatian: {warning}")
     lines.append("Rekomendasi bersifat saran; tidak ada iklan yang diubah.")
     return "\n".join(lines)
 

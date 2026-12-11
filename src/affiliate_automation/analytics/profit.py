@@ -1,10 +1,20 @@
-"""Read-only product-level profit analytics (Phase 3 profit engine V1).
+"""Read-only product-level profit analytics (Phase 3 profit engine).
 
 Attribution is per product: an operator maps each Meta campaign to the
 affiliate product it promotes (``ad_campaigns.product_id``), and Shopee
 commissions are linked to products by ``shop_product_id``. Spend of all
-campaigns for a product is compared with all commissions of that product in the
-same period. See ``spec/SPEC-profit-engine-v1.md``.
+campaigns for a product is compared with the commissions of that product in the
+same period.
+
+Which commissions count as revenue depends on the attribution mode:
+
+- ``sub_id`` (default): only commissions whose Shopee Sub ID starts with the
+  ads prefix (the link used in Meta ads). Organic sales, such as Shopee Video,
+  are reported separately and never inflate ROAS.
+- ``product``: every commission of the product, as in V1. ROAS is then an upper
+  bound of the ads' contribution.
+
+See ``spec/SPEC-profit-engine-v1.md``.
 """
 
 from collections import defaultdict
@@ -30,13 +40,26 @@ CANCELLED_STATUSES = frozenset(
     {"cancelled", "canceled", "batal", "dibatalkan", "invalid", "rejected", "void"}
 )
 
-ATTRIBUTION_NOTES = (
-    "Attribution is per product: product commissions may include non-ad traffic, "
-    "so ROAS is an upper bound of the ads' contribution.",
+ATTRIBUTION_MODES = ("sub_id", "product")
+DEFAULT_ADS_SUB_ID_PREFIX = "meta"
+
+CHANNEL_ADS = "ads"
+CHANNEL_ORGANIC = "organic"
+CHANNEL_UNKNOWN = "unknown"
+
+_MODE_NOTES = {
+    "sub_id": "Revenue counts only commissions whose Shopee Sub ID starts with the ads "
+    "prefix; organic and unknown-source commissions are reported as revenue_non_ads.",
+    "product": "Attribution is per product: product commissions may include non-ad "
+    "traffic, so ROAS is an upper bound of the ads' contribution.",
+}
+_COMMON_NOTES = (
     "When several campaigns spend on the same product in the period, campaign-level "
     "revenue and ROAS are not computed (attribution 'shared_product').",
     "Shopee commissions can be recorded late; the most recent days may be incomplete.",
 )
+# Kept for callers that list the V1 notes.
+ATTRIBUTION_NOTES = (_MODE_NOTES["product"], *_COMMON_NOTES)
 
 _ZERO = Decimal("0")
 
@@ -47,6 +70,27 @@ def _decimal(value) -> Decimal:
 
 def is_cancelled(status: str | None) -> bool:
     return (status or "").strip().lower() in CANCELLED_STATUSES
+
+
+def commission_channel(
+    sub_ids: str | None,
+    traffic_channel: str | None,
+    ads_sub_id_prefix: str = DEFAULT_ADS_SUB_ID_PREFIX,
+) -> str:
+    """Classify a commission as ``ads``, ``organic`` or ``unknown``.
+
+    ``ads``: one of its Sub IDs starts with the ads prefix (case-insensitive).
+    ``organic``: the source is known (Shopee reported a platform or other Sub
+    IDs) but it is not an ads link. ``unknown``: no source information, e.g.
+    rows imported before the source columns existed.
+    """
+    prefix = ads_sub_id_prefix.strip().lower()
+    for sub_id in (sub_ids or "").split(","):
+        if prefix and sub_id.strip().lower().startswith(prefix):
+            return CHANNEL_ADS
+    if (traffic_channel or "").strip() or (sub_ids or "").strip():
+        return CHANNEL_ORGANIC
+    return CHANNEL_UNKNOWN
 
 
 def profit_metrics(
@@ -96,6 +140,8 @@ class _Bucket:
         self.revenue = _ZERO
         self.revenue_validated = _ZERO
         self.orders = 0
+        self.revenue_non_ads = _ZERO
+        self.orders_non_ads = 0
         self.daily: dict[date, dict[str, Decimal]] = defaultdict(
             lambda: {"spend": _ZERO, "revenue": _ZERO}
         )
@@ -113,8 +159,12 @@ class _Bucket:
         self.orders += 1
         self.daily[day]["revenue"] += amount
 
+    def add_non_ads(self, amount: Decimal) -> None:
+        self.revenue_non_ads += amount
+        self.orders_non_ads += 1
+
     def metrics(self, *, with_revenue: bool = True) -> dict:
-        return profit_metrics(
+        metrics = profit_metrics(
             spend=self.spend,
             impressions=self.impressions,
             clicks=self.clicks,
@@ -122,6 +172,9 @@ class _Bucket:
             revenue_validated=self.revenue_validated if with_revenue else None,
             orders=self.orders if with_revenue else None,
         )
+        metrics["revenue_non_ads"] = self.revenue_non_ads if with_revenue else None
+        metrics["orders_non_ads"] = self.orders_non_ads if with_revenue else None
+        return metrics
 
     def daily_series(self) -> list[dict]:
         return [
@@ -130,17 +183,30 @@ class _Bucket:
         ]
 
 
-def summarize_product_profit(session: Session, start_date: date, end_date: date) -> dict:
+def summarize_product_profit(
+    session: Session,
+    start_date: date,
+    end_date: date,
+    *,
+    attribution: str = "sub_id",
+    ads_sub_id_prefix: str = DEFAULT_ADS_SUB_ID_PREFIX,
+) -> dict:
     """Compare campaign spend with product commissions for an inclusive period.
 
     Read-only. Returns per-product and per-campaign metrics, daily series for
-    the decision engine, and the spend/revenue that could not be attributed so
-    no amount disappears silently.
+    the decision engine, a per-channel split of commissions, and the
+    spend/revenue that could not be attributed so no amount disappears silently.
     """
     if not isinstance(start_date, date) or not isinstance(end_date, date):
         raise AnalyticsInputError("start_date and end_date must be date values")
     if start_date > end_date:
         raise AnalyticsInputError("start_date must be on or before end_date")
+    if attribution not in ATTRIBUTION_MODES:
+        raise AnalyticsInputError("attribution must be one of: " + ", ".join(ATTRIBUTION_MODES))
+    if not (ads_sub_id_prefix or "").strip():
+        raise AnalyticsInputError("ads_sub_id_prefix must not be empty")
+    # The campaign loops below reuse the name ``attribution`` per item.
+    mode = attribution
 
     spend_rows = session.execute(
         select(
@@ -174,6 +240,8 @@ def summarize_product_profit(session: Session, start_date: date, end_date: date)
             AffiliateCommission.estimated_commission,
             AffiliateCommission.validated_commission,
             AffiliateCommission.currency,
+            AffiliateCommission.sub_ids,
+            AffiliateCommission.traffic_channel,
         ).where(
             AffiliateCommission.order_date >= start_date,
             AffiliateCommission.order_date <= end_date,
@@ -209,15 +277,27 @@ def summarize_product_profit(session: Session, start_date: date, end_date: date)
 
     cancelled_orders = 0
     unattributed = _Bucket()
-    for product_id, day, status, estimated, validated, currency in commission_rows:
+    channels = {
+        channel: {"orders": 0, "revenue": _ZERO}
+        for channel in (CHANNEL_ADS, CHANNEL_ORGANIC, CHANNEL_UNKNOWN)
+    }
+    for (
+        product_id, day, status, estimated, validated, currency, sub_ids, traffic_channel,
+    ) in commission_rows:
         if is_cancelled(status):
             cancelled_orders += 1
             continue
         if currency:
             currencies.add(currency.upper())
         amount = _decimal(validated) if validated is not None else _decimal(estimated)
+        channel = commission_channel(sub_ids, traffic_channel, ads_sub_id_prefix)
+        channels[channel]["orders"] += 1
+        channels[channel]["revenue"] += amount
         bucket = product_buckets[product_id] if product_id is not None else unattributed
-        bucket.add_commission(day, amount, validated is not None)
+        if mode == "product" or channel == CHANNEL_ADS:
+            bucket.add_commission(day, amount, validated is not None)
+        else:
+            bucket.add_non_ads(amount)
 
     if len(currencies) > 1:
         raise AnalyticsInputError(
@@ -281,11 +361,13 @@ def summarize_product_profit(session: Session, start_date: date, end_date: date)
     # Totals cover advertised products only; revenue of products without any
     # campaign is reported separately so it cannot inflate the ads' ROAS.
     mapped = _Bucket()
-    organic = _Bucket()
+    uncampaigned = _Bucket()
     for product_id, bucket in product_buckets.items():
         if product_id not in product_campaigns:
-            organic.revenue += bucket.revenue
-            organic.orders += bucket.orders
+            uncampaigned.revenue += bucket.revenue
+            uncampaigned.orders += bucket.orders
+            uncampaigned.revenue_non_ads += bucket.revenue_non_ads
+            uncampaigned.orders_non_ads += bucket.orders_non_ads
             continue
         mapped.spend += bucket.spend
         mapped.impressions += bucket.impressions
@@ -293,11 +375,38 @@ def summarize_product_profit(session: Session, start_date: date, end_date: date)
         mapped.revenue += bucket.revenue
         mapped.revenue_validated += bucket.revenue_validated
         mapped.orders += bucket.orders
+        mapped.revenue_non_ads += bucket.revenue_non_ads
+        mapped.orders_non_ads += bucket.orders_non_ads
+
+    # Whole-business view: every non-cancelled commission against all spend.
+    total_spend = sum((bucket.spend for bucket in campaign_buckets.values()), _ZERO)
+    total_commission = sum((item["revenue"] for item in channels.values()), _ZERO)
+
+    warnings = []
+    if mode == "sub_id":
+        if total_spend > 0 and channels[CHANNEL_ADS]["orders"] == 0:
+            warnings.append(
+                "Campaigns spent in this period but no commission carries a Sub ID starting "
+                f"with '{ads_sub_id_prefix}'. Tag the affiliate links used in ads, or use "
+                "attribution 'product' for an upper bound."
+            )
+        if channels[CHANNEL_UNKNOWN]["orders"]:
+            warnings.append(
+                f"{channels[CHANNEL_UNKNOWN]['orders']} commissions have no source information "
+                "(imported without Platform/Sub ID) and are counted as non-ads."
+            )
 
     return {
         "period": {"start_date": start_date, "end_date": end_date},
         "currency": next(iter(currencies), None),
+        "attribution": {"mode": mode, "ads_sub_id_prefix": ads_sub_id_prefix},
         "totals": mapped.metrics(),
+        "business_totals": {
+            "spend": total_spend,
+            "commission": total_commission,
+            "net_profit": total_commission - total_spend,
+        },
+        "channels": channels,
         "products": product_results,
         "campaigns": campaign_results,
         "unmapped_campaigns": {
@@ -305,16 +414,21 @@ def summarize_product_profit(session: Session, start_date: date, end_date: date)
             "spend": unmapped.spend,
         },
         "products_without_campaign": {
-            "orders": organic.orders,
-            "revenue": organic.revenue,
+            "orders": uncampaigned.orders,
+            "revenue": uncampaigned.revenue,
+            "orders_non_ads": uncampaigned.orders_non_ads,
+            "revenue_non_ads": uncampaigned.revenue_non_ads,
         },
         "unattributed_commissions": {
             "orders": unattributed.orders,
             "revenue": unattributed.revenue,
+            "orders_non_ads": unattributed.orders_non_ads,
+            "revenue_non_ads": unattributed.revenue_non_ads,
         },
         "excluded": {
             "cancelled_orders": cancelled_orders,
             "undated_orders_all_time": int(undated_orders),
         },
-        "notes": list(ATTRIBUTION_NOTES),
+        "warnings": warnings,
+        "notes": [_MODE_NOTES[mode], *_COMMON_NOTES],
     }

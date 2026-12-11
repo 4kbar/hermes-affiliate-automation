@@ -30,6 +30,8 @@ class CommissionReportRow:
     order_date: date | None = None
     validated_commission: Decimal | None = None
     currency: str = "IDR"
+    traffic_channel: str | None = None
+    sub_ids: str | None = None
 
 
 _ALIASES = {
@@ -41,6 +43,8 @@ _ALIASES = {
     "shop_product_id": {"shopproductid", "productid", "idproduk", "idprodukshop"},
     "order_date": {"orderdate", "ordercreatedat", "tanggalpesanan", "waktupesanan"},
     "currency": {"currency", "matauang"},
+    "traffic_channel": {"platform", "channel", "trafficchannel", "saluran"},
+    "sub_ids": {"subid", "subids"},
 }
 _REQUIRED_FIELDS = {"order_ref", "commission_status", "estimated_commission"}
 _ALL_FIELDS = set(_ALIASES)
@@ -57,7 +61,10 @@ _SHOPEE_AFFILIATE_COLUMNS = {
     "estimated_commission": "komisibersihaffiliaterp",
     "shop_product_id": "idbarang",
     "order_date": "waktupemesanan",
+    "traffic_channel": "platform",
 }
+# Sub ID columns of the link that produced the order.
+_SHOPEE_AFFILIATE_SUB_ID_KEYS = tuple(f"taglink{index}" for index in range(1, 6))
 # Shopee spells this header "Nama Barange"; accept the corrected form too.
 _SHOPEE_AFFILIATE_PRODUCT_NAME = ("namabarange", "namabarang")
 _SHOPEE_AFFILIATE_LINE_KEYS = ("idbarang", "idmodel", "idpromosi")
@@ -84,8 +91,8 @@ def _normalize_headers(headers: list[Any]) -> dict[str, int]:
 
 def _shopee_affiliate_layout(
     normalized_headers: dict[str, int],
-) -> tuple[dict[str, int], tuple[int | None, ...]] | None:
-    """Return (columns, line-key columns) for a native Shopee Affiliate export."""
+) -> tuple[dict[str, int], tuple[int | None, ...], tuple[int, ...]] | None:
+    """Return (columns, line-key columns, Sub ID columns) for a native export."""
     if not _SHOPEE_AFFILIATE_SIGNATURE.issubset(normalized_headers):
         return None
     columns = {
@@ -98,7 +105,10 @@ def _shopee_affiliate_layout(
             columns["product_name"] = normalized_headers[key]
             break
     line_columns = tuple(normalized_headers.get(key) for key in _SHOPEE_AFFILIATE_LINE_KEYS)
-    return columns, line_columns
+    sub_id_columns = tuple(
+        normalized_headers[key] for key in _SHOPEE_AFFILIATE_SUB_ID_KEYS if key in normalized_headers
+    )
+    return columns, line_columns, sub_id_columns
 
 
 def _resolve_columns(
@@ -287,9 +297,10 @@ def parse_commission_report(
         if column_mapping is None else None
     )
     if layout is not None:
-        columns, line_columns = layout
+        columns, line_columns, sub_id_columns = layout
     else:
         columns, line_columns = _resolve_columns(headers, column_mapping), ()
+        sub_id_columns = (columns["sub_ids"],) if "sub_ids" in columns else ()
 
     parsed: list[CommissionReportRow] = []
     seen_order_refs: set[str] = set()
@@ -344,6 +355,14 @@ def parse_commission_report(
                 "validated_commission", row_number, optional=True,
             )
         assert estimated_commission is not None
+        traffic_channel = _text(_cell(row, columns.get("traffic_channel")))
+        if traffic_channel and len(traffic_channel) > 60:
+            raise ShopeeReportError(f"Row {row_number}: traffic_channel exceeds 60 characters.")
+        sub_ids = ",".join(
+            value for value in (_text(_cell(row, column)) for column in sub_id_columns) if value
+        ) or None
+        if sub_ids and len(sub_ids) > 255:
+            raise ShopeeReportError(f"Row {row_number}: Sub IDs exceed 255 characters.")
         parsed.append(
             CommissionReportRow(
                 row_number=row_number,
@@ -355,6 +374,8 @@ def parse_commission_report(
                 shop_product_id=shop_product_id,
                 order_date=_order_date(_cell(row, columns.get("order_date")), row_number),
                 currency=currency,
+                traffic_channel=traffic_channel,
+                sub_ids=sub_ids,
             )
         )
     return parsed

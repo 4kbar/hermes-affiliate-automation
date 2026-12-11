@@ -99,6 +99,10 @@ class AffiliateCommission(Base):
     estimated_commission: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
     validated_commission: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     currency: Mapped[str] = mapped_column(String(3), default="IDR")
+    # Source reported by Shopee (e.g. "Shopeevideo-Shopee") and the link's Sub
+    # IDs (Tag_link1..5, comma-joined). Used to separate ad from organic sales.
+    traffic_channel: Mapped[str | None] = mapped_column(String(60))
+    sub_ids: Mapped[str | None] = mapped_column(String(255))
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

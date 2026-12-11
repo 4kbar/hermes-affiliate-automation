@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     ads_max_budget_increase_pct: int = Field(default=20, ge=0, le=100)
     ads_approval_ttl_hours: int = Field(default=24, ge=1, le=168)
     ads_kill_switch_path: str = "control/kill_switch.json"
+    # Shopee Sub ID prefix that marks an affiliate link used in Meta ads.
+    # Commissions whose Sub ID starts with it count as ad revenue.
+    ads_sub_id_prefix: str = Field(default="meta", min_length=1, max_length=50)
 
     db_user: str = ""
     db_password: SecretStr = SecretStr("")
