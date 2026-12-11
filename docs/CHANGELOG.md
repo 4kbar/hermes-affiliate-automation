@@ -1,5 +1,14 @@
 # Catatan Perubahan
 
+## 2026-12-11 — Migration 0002 dan data Shopee nyata di staging
+
+- Backup staging diverifikasi, lalu `0002_commission_traffic_source`
+  diterapkan setelah persetujuan.
+- Ekspor Shopee asli diimpor ke staging: 118 produk, 1.374 komisi, total
+  bersih tidak batal Rp6.757.334,15; impor ulang idempoten.
+- Dashboard, laporan mingguan, alert, dan laporan profit dijalankan di staging
+  tanpa error. Tidak ada perubahan kode.
+
 ## 2026-12-11 — Monitoring, Dashboard & Reporting Phase 6 (V1)
 
 - Modul `reporting/`: `monitoring.py` (KPI, deret harian, ranking produk,

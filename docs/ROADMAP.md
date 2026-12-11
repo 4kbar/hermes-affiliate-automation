@@ -31,12 +31,12 @@ usaha atau waktu yang tersisa.
 | --- | --- | --- |
 | Phase 1 — Application Foundation | 9 / 9 | `██████████` 100% |
 | Phase 2 — Database Readiness & Integrations | 9,5 / 10 | `██████████` 95% |
-| Phase 3 — Affiliate Intelligence & Profit Engine | 6,5 / 11 | `██████░░░░` 59% |
+| Phase 3 — Affiliate Intelligence & Profit Engine | 7 / 11 | `██████░░░░` 64% |
 | Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
 | Phase 5 — Approval & Ads Control Engine | 9,5 / 13 | `███████░░░` 73% |
-| Phase 6 — Monitoring, Dashboard & Reporting | 5,5 / 10 | `██████░░░░` 55% |
+| Phase 6 — Monitoring, Dashboard & Reporting | 6,5 / 10 | `███████░░░` 65% |
 | Phase 7 — Controlled Live Pilot | 0 / 9 | `░░░░░░░░░░` 0% |
-| **Keseluruhan** | **47,5 / 71** | `███████░░░` **67%** |
+| **Keseluruhan** | **49 / 71** | `███████░░░` **69%** |
 
 <details>
 <summary>Rincian butir per fase</summary>
@@ -52,7 +52,7 @@ komisi · ✅ upsert idempoten · ✅ pagination & error handling · ✅ integra
 test
 
 **Phase 3** — 🟡 kampanye ↔ produk (CLI `map-campaign` + katalog produk) ·
-🟡 biaya iklan ↔ komisi (pemisahan iklan/organik via Sub ID) · ✅ ad spend · 🟡 commission revenue · 🟡 net profit ·
+🟡 biaya iklan ↔ komisi (pemisahan iklan/organik via Sub ID) · ✅ ad spend · ✅ commission revenue (data nyata staging 2026-12-11) · 🟡 net profit ·
 🟡 ROAS/CPC/CPM/CTR · 🟡 break-even (break-even CPC) · 🟡 analisis produk ·
 🟡 analisis kampanye · 🟡 rekomendasi scale/maintain/stop (tampil di CLI
 laporan profit) · ✅ rule-based decision engine. Semua 🟡 menunggu validasi
@@ -75,12 +75,12 @@ sampai ada izin terpisah) · ✅ policy validation · ✅ budget guard ·
 dari Meta) · ✅ approval expiration · ✅ audit trail · ✅ kill switch
 (fail-closed) · ✅ seluruh perubahan wajib persetujuan manusia
 
-**Phase 6** — 🟡 dashboard afiliasi · 🟡 dashboard Meta Ads · 🟡 dashboard
-komisi Shopee · 🟡 dashboard net profit · 🟡 monitoring kampanye · 🟡 ranking
-produk · 🟡 alert iklan merugi · 🟡 alert budget · ✅ dashboard internal
-(dipilih sebagai pengganti Grafana/Prometheus) · 🟡 laporan harian & mingguan
-(belum dijadwalkan). Semua 🟡 sudah berkode dan teruji dengan data tiruan serta
-ekspor Shopee asli di database sementara; menunggu data nyata di staging.
+**Phase 6** — 🟡 dashboard afiliasi · 🟡 dashboard Meta Ads · ✅ dashboard
+komisi Shopee (data nyata staging) · 🟡 dashboard net profit · 🟡 monitoring
+kampanye · ✅ ranking produk (data nyata staging) · 🟡 alert iklan merugi ·
+🟡 alert budget · ✅ dashboard internal (dipilih sebagai pengganti
+Grafana/Prometheus) · 🟡 laporan harian & mingguan (berjalan di staging; belum
+dijadwalkan). Butir 🟡 yang tersisa menunggu data kampanye Meta.
 
 **Phase 7** — belum dimulai; seluruh butir ⬜ (lihat bagian fase di bawah).
 
@@ -251,17 +251,22 @@ komisi organik ke kampanye Meta yang mempromosikan produk yang sama. Kolom
 Meta diberi tag, atribusi per klik dapat memakainya.
 
 Pemisahan komisi iklan vs organik (V1.1, 2026-12-11, lihat spesifikasi):
-kolom `traffic_channel` dan `sub_ids` (migration `0002`, **belum dijalankan;
-menunggu persetujuan**), klasifikasi ads/organic/unknown dari prefix Sub ID
+kolom `traffic_channel` dan `sub_ids` (migration `0002`, diterapkan ke
+staging 2026-12-11 setelah backup dan persetujuan), klasifikasi ads/organic/unknown dari prefix Sub ID
 (`ADS_SUB_ID_PREFIX`, default `meta`), mode `--attribution sub_id|product`
 (default `sub_id`), serta `channels`, `business_totals`, dan `warnings` di
 laporan. Diuji pada ekspor asli di database SQLite sementara: 1.269 komisi
 tidak batal seluruhnya `organic` (Shopee Video), komisi iklan Rp0.
 
-Masih terbuka: validasi profit engine dengan data nyata (perlu migration
-`0002` dan `--commit` ke staging yang disetujui, pemetaan kampanye, dan
-kampanye dengan tautan bertag), atribusi Sub ID ke kampanye tertentu, dan
-biaya selain iklan dalam net profit.
+Staging berisi data nyata sejak 2026-12-11: 118 produk dan 1.374 komisi
+(Okt–9 Des 2026) dari ekspor asli; seluruh komisi terhubung ke produk, total
+komisi bersih tidak batal Rp6.757.334,15 (cocok dengan hitungan independen),
+impor ulang idempoten. Laporan profit di staging: seluruh komisi `organic`,
+revenue iklan Rp0, belum ada spend.
+
+Masih terbuka: validasi ROAS/net profit/rekomendasi dengan spend nyata (perlu
+kampanye Meta dengan tautan bertag `meta` dan `map-campaign`), atribusi Sub ID
+ke kampanye tertentu, dan biaya selain iklan dalam net profit.
 
 ## Phase 4 — Hermes Agent & MCP Integration
 
@@ -319,9 +324,13 @@ Modul `reporting/` hanya-baca:
 - Diuji dengan ekspor Shopee asli di SQLite sementara (Rp3,59 juta komisi
   organik, 30 hari) dan skenario simulasi spend untuk alert; 15 tes baru.
 
-Masih terbuka: data nyata di staging (migration `0002` dan impor), penjadwalan
-laporan/alert lewat cron Hermes (perlu izin), dan Grafana/Prometheus bila
-nanti dibutuhkan.
+Dijalankan di staging 2026-12-11 dengan data komisi nyata: dashboard
+30 hari, laporan mingguan, dan alert (nol alert karena belum ada spend)
+berjalan tanpa error.
+
+Masih terbuka: data kampanye Meta untuk dashboard iklan, net profit, alert,
+dan monitoring kampanye; penjadwalan laporan/alert lewat cron Hermes (perlu
+izin); dan Grafana/Prometheus bila nanti dibutuhkan.
 
 Cakupan awal fase: dashboard performa afiliasi, Meta Ads, komisi Shopee, dan
 net profit; monitoring kampanye; ranking performa produk; alert untuk iklan

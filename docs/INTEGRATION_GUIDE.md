@@ -222,9 +222,8 @@ Saat membuat tautan afiliasi untuk iklan Meta, isi Sub ID pertama dengan
 awalan `meta`, misalnya `meta_<ID kampanye>`. Tanpa tag, laporan memberi
 peringatan dan revenue iklan bernilai nol.
 
-Prasyarat: migration `0002_commission_traffic_source` sudah dijalankan pada
-staging (`alembic upgrade head`, memerlukan persetujuan), lalu ekspor Shopee
-diimpor ulang agar `Platform`/`Tag_link` tersimpan.
+Migration `0002_commission_traffic_source` sudah diterapkan di staging
+(2026-12-11) dan ekspor Shopee sudah diimpor dengan `Platform`/`Tag_link`.
 
 Isi laporan:
 

@@ -62,8 +62,9 @@ semua hal berikut dibuktikan:
   `control/kill_switch.json` (diabaikan git). Belum ada request yang dibuat di
   staging. Lihat `spec/SPEC-ads-control-v1.md`.
 - Phase 3 V1.1 — komisi iklan vs organik: kolom `traffic_channel`/`sub_ids`,
-  migration `0002_commission_traffic_source` **ditulis tetapi belum
-  dijalankan** (perlu persetujuan), prefix Sub ID iklan `ADS_SUB_ID_PREFIX`
+  migration `0002_commission_traffic_source` diterapkan ke staging
+  2026-12-11 (backup `D:\Hermes\backups\staging-pre-0002-20261211-155458.dump`);
+  staging kini berisi 118 produk dan 1.374 komisi Shopee asli, prefix Sub ID iklan `ADS_SUB_ID_PREFIX`
   (default `meta`). Profit engine default `--attribution sub_id`.
 - Phase 6 — Monitoring, Dashboard & Reporting: V1 selesai (`reporting/`,
   `reports/` diabaikan git). Lihat `spec/SPEC-monitoring-reporting-v1.md`.
