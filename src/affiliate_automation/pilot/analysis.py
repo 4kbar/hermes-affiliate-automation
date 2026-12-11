@@ -29,10 +29,12 @@ LAUNCH_APPROVAL_STATUSES = ("approved", "blocked", "executed")
 PAUSE_TEST_STATUSES = ("approved", "blocked", "executed")
 
 # Stop and evaluation thresholds (spec): kept here so tests and docs agree.
+# The ROAS stop level and the spend it waits for live in the pilot definition
+# (stop_roas, default 1.2; min_spend_before_stop, default 3 x daily budget).
 NO_ORDER_BUDGET_MULTIPLE = 3
-ROAS_STOP_BELOW = Decimal("1.0")
 ROAS_MIN_SPEND_DAYS = 3
-ROAS_MIN_SPEND = Decimal("150000")
+# Lifetime budgets: warn when spend runs this far ahead of the even pace.
+PACING_WARN_RATIO = Decimal("1.25")
 SCALE_ROAS_AT_LEAST = Decimal("1.5")
 SCALE_MIN_SPEND_DAYS = 7
 SCALE_MIN_ORDERS = 5
@@ -181,6 +183,10 @@ def _summary(pilot: PilotDefinition, spend: dict[date, Decimal], commissions: li
     return {
         "spend": total_spend,
         "spend_days": spend_days,
+        "budget_mode": pilot.budget_mode,
+        "budget_limit": pilot.budget_limit,
+        "budget_remaining": pilot.budget_limit - total_spend,
+        "over_total_budget": total_spend > pilot.budget_limit,
         "days_over_cap": sorted(day for day, value in spend.items() if value > caps.max_campaign_daily_budget),
         "days_over_pilot_budget": sorted(day for day, value in spend.items() if value > pilot.daily_budget),
         "orders": orders,
@@ -275,19 +281,27 @@ def preflight(
 # -- daily status -------------------------------------------------------------
 
 
+def _roas_stop_due(pilot: PilotDefinition, summary: dict) -> bool:
+    return (summary["spend_days"] >= ROAS_MIN_SPEND_DAYS and summary["spend"] >= pilot.stop_min_spend
+            and summary["roas"] is not None and summary["roas"] < pilot.stop_roas)
+
+
 def stop_signals(pilot: PilotDefinition, summary: dict, *, day_number: int, caps) -> list[dict]:
     signals = []
-    if summary["days_over_cap"]:
+    # A lifetime budget lets Meta spend unevenly per day: there the total is the limit.
+    if pilot.budget_mode != "total" and summary["days_over_cap"]:
         signals.append({"code": "over_cap", "action": "pause",
                         "message": f"Spend exceeded the policy cap {caps.max_campaign_daily_budget}/day on "
                                    + ", ".join(str(day) for day in summary["days_over_cap"]) + "."})
+    if summary["over_total_budget"]:
+        signals.append({"code": "over_total_budget", "action": "pause",
+                        "message": f"Spent {summary['spend']}, above the pilot budget {pilot.budget_limit}."})
     if summary["orders"] == 0 and summary["spend"] >= pilot.daily_budget * NO_ORDER_BUDGET_MULTIPLE:
         signals.append({"code": "no_orders", "action": "stop",
                         "message": f"Spent {summary['spend']} without a single pilot order."})
-    if (summary["spend_days"] >= ROAS_MIN_SPEND_DAYS and summary["spend"] >= ROAS_MIN_SPEND
-            and summary["roas"] is not None and summary["roas"] < ROAS_STOP_BELOW):
-        signals.append({"code": "roas_below_one", "action": "stop",
-                        "message": f"Cumulative ROAS {summary['roas']} is below {ROAS_STOP_BELOW}."})
+    if _roas_stop_due(pilot, summary):
+        signals.append({"code": "roas_below_stop", "action": "stop",
+                        "message": f"Cumulative ROAS {summary['roas']} is below the stop level {pilot.stop_roas}."})
     if day_number > pilot.planned_days:
         signals.append({"code": "planned_end", "action": "evaluate",
                         "message": f"Planned {pilot.planned_days} days are over; run 'pilot evaluate'."})
@@ -309,6 +323,16 @@ def pilot_status(session: Session, pilot: PilotDefinition, as_of: date, *, caps)
     last_spend = max((day for day, value in spend.items() if value > 0), default=None)
     if campaign is not None and (last_spend is None or last_spend < as_of - timedelta(days=STALE_AFTER_DAYS - 1)):
         warnings.append(f"No spend data since {last_spend or pilot.start_date}; run Meta ingestion.")
+    if pilot.budget_mode == "total":
+        if summary["days_over_cap"]:
+            warnings.append("Lifetime budget pacing: daily spend above the policy cap on "
+                            + ", ".join(str(day) for day in summary["days_over_cap"])
+                            + "; acceptable only while the total stays within budget.")
+        elapsed = min(day_number, pilot.planned_days)
+        even_pace = pilot.budget_limit * elapsed / pilot.planned_days
+        if summary["spend"] > even_pace * PACING_WARN_RATIO and not summary["over_total_budget"]:
+            warnings.append(f"Spending ahead of pace: {summary['spend']} after {elapsed} days "
+                            f"(even pace {even_pace.quantize(Decimal('1'))}).")
     warnings.append("Shopee reports commissions late: re-import the latest export before judging recent days.")
 
     by_day = defaultdict(lambda: {"orders": 0, "commission": _ZERO})
@@ -330,6 +354,8 @@ def pilot_status(session: Session, pilot: PilotDefinition, as_of: date, *, caps)
             "commission": by_day[as_of]["commission"],
         },
         "cumulative": summary,
+        "thresholds": {"stop_roas": pilot.stop_roas, "min_spend_before_stop": pilot.stop_min_spend,
+                       "min_spend_days": ROAS_MIN_SPEND_DAYS},
         "stop_signals": signals,
         "recommended_action": signals[0]["action"] if signals else "continue",
         "warnings": warnings,
@@ -361,16 +387,16 @@ def evaluate(session: Session, pilot: PilotDefinition, as_of: date, *, caps) -> 
     pause_test_done = any(item["status"] in PAUSE_TEST_STATUSES for item in pause_requests) and campaign_inactive
 
     reasons = []
-    enough_data = summary["spend_days"] >= ROAS_MIN_SPEND_DAYS and summary["spend"] >= ROAS_MIN_SPEND
     if summary["spend"] == 0:
         verdict = "continue_testing"
         reasons.append("No spend recorded yet.")
     elif summary["orders"] == 0 and summary["spend"] >= pilot.daily_budget * NO_ORDER_BUDGET_MULTIPLE:
         verdict = "stop"
         reasons.append("No pilot orders after meaningful spend.")
-    elif enough_data and summary["roas"] is not None and summary["roas"] < ROAS_STOP_BELOW:
+    elif _roas_stop_due(pilot, summary):
         verdict = "stop"
-        reasons.append(f"ROAS {summary['roas']} is below {ROAS_STOP_BELOW}: the ads lose money.")
+        reasons.append(f"ROAS {summary['roas']} is below the stop level {pilot.stop_roas}: "
+                       "too little margin for fees, tax and returns.")
     elif (summary["roas"] is not None and summary["roas"] >= SCALE_ROAS_AT_LEAST
           and (summary["roas_validated"] or _ZERO) < SCALE_ROAS_AT_LEAST):
         verdict = "wait_for_validation"
@@ -380,7 +406,9 @@ def evaluate(session: Session, pilot: PilotDefinition, as_of: date, *, caps) -> 
             f"≥ {SCALE_MIN_SPEND_DAYS} spend days": summary["spend_days"] >= SCALE_MIN_SPEND_DAYS,
             f"validated ROAS ≥ {SCALE_ROAS_AT_LEAST}": (summary["roas_validated"] or _ZERO) >= SCALE_ROAS_AT_LEAST,
             f"≥ {SCALE_MIN_ORDERS} pilot orders": summary["orders"] >= SCALE_MIN_ORDERS,
-            "no day above the policy cap": not summary["days_over_cap"],
+            **({"spend within the total budget": not summary["over_total_budget"]}
+               if pilot.budget_mode == "total" else
+               {"no day above the policy cap": not summary["days_over_cap"]}),
             "pause test recorded": pause_test_done,
         }
         missing = [name for name, ok in gates.items() if not ok]
@@ -395,6 +423,7 @@ def evaluate(session: Session, pilot: PilotDefinition, as_of: date, *, caps) -> 
         if next_budget <= pilot.daily_budget:
             reasons.append("The policy cap blocks any increase: raising it needs a separate decision.")
             next_budget = None
+    next_total = next_budget * pilot.planned_days if next_budget is not None and pilot.budget_mode == "total" else None
     return {
         "as_of": as_of,
         "period": {"start_date": pilot.start_date, "end_date": end},
@@ -407,5 +436,6 @@ def evaluate(session: Session, pilot: PilotDefinition, as_of: date, *, caps) -> 
         "verdict": verdict,
         "reasons": reasons,
         "suggested_next_daily_budget": next_budget,
+        "suggested_next_total_budget": next_total,
         "advisory_only": True,
     }

@@ -69,6 +69,12 @@ semua hal berikut dibuktikan:
 - Phase 7 — Controlled Live Pilot: perangkat selesai (`pilot/`), panduan di
   `docs/PILOT_RUNBOOK.md`, definisi pilot di `control/pilot.json`
   (`PILOT_FILE_PATH`). Pilot langsung dijalankan operator di Ads Manager.
+  Ambang stop bawaan ROAS 1,2 (`stop_roas`), mode budget total tersedia.
+- Cron: runner `agent_tools/cron_jobs.py` dan launcher `scripts/hermes_cron_*.py`
+  siap dan teruji di staging. Scheduler Hermes (`hermes cron status`) belum
+  berjalan dan belum ada job terdaftar. Job tahap pilot (`meta-ingest`,
+  `approval-expiry` menulis staging; `pilot-status`) hanya didaftarkan setelah
+  pilot dimulai dan dengan izin terpisah.
 - Phase 6 — Monitoring, Dashboard & Reporting: V1 selesai (`reporting/`,
   `reports/` diabaikan git). Lihat `spec/SPEC-monitoring-reporting-v1.md`.
 - CLI menghasilkan JSON dari data performa yang sudah tersimpan; mendukung
@@ -76,7 +82,7 @@ semua hal berikut dibuktikan:
 - CLI menargetkan `hermes_affiliate_staging`, memverifikasi nama database aktif,
   dan menggunakan transaksi PostgreSQL read-only. CLI tidak menghubungi Meta.
 - Parser impor Shopee CSV/XLSX dan layanan analytics telah tersedia.
-- Catatan verifikasi terakhir: `244 passed, 3 skipped` (2026-12-10); tes
+- Catatan verifikasi terakhir: `326 passed, 3 skipped` (2026-12-11); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 

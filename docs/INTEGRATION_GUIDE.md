@@ -306,6 +306,27 @@ mengirim apa pun, dan kode keluar non-nol mengirim peringatan error. Tambahkan
 `--alerts-only` di `ARGS` launcher agar pesan hanya terkirim bila ada produk
 `stop` atau merugi.
 
+### Job cron lain (laporan, alert, pilot)
+
+`src/affiliate_automation/agent_tools/cron_jobs.py` adalah satu pintu untuk
+semua job terjadwal, dengan launcher `scripts\hermes_cron_<job>.py`:
+`weekly-report`, `daily-report`, `alerts`, `pilot-status`, `meta-ingest`
+(menulis staging), dan `approval-expiry` (menulis staging). Runner selalu
+memakai `hermes_affiliate_staging` dan mencetak teks bahasa Indonesia, atau
+tidak mencetak apa pun bila tidak ada yang perlu dilaporkan. Sinyal stop dan
+alert ada di isi pesan dengan kode keluar 0; kode non-nol berarti job gagal.
+
+```powershell
+# Uji manual satu job
+.venv\Scripts\python.exe scripts\hermes_cron_weekly_report.py
+```
+
+Jadwal bertahap dan cara mendaftarkannya ada di
+[PILOT_RUNBOOK.md](PILOT_RUNBOOK.md#jadwal-cron). Scheduler Hermes harus aktif
+(`hermes cron status`; `hermes gateway install` atau `hermes gateway run`).
+`--deliver telegram` hanya memerlukan koneksi internet keluar; aplikasi tidak
+perlu dibuka ke publik. Tanpa Telegram, pakai `--deliver local`.
+
 ## Monitoring, Dashboard & Reporting (Phase 6)
 
 Spesifikasi: [SPEC-monitoring-reporting-v1.md](../spec/SPEC-monitoring-reporting-v1.md).

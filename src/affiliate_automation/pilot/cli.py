@@ -3,7 +3,7 @@
   candidates --start-date --end-date      rank products for the pilot
   init ...                                write control/pilot.json (local file)
   preflight                               GO/NO-GO gates before launch
-  status [--date]                         daily monitoring; exit 3 on a stop signal
+  status [--date] [--format text]         daily monitoring; exit 3 on a stop signal
   evaluate [--date]                       end-of-pilot verdict
 """
 
@@ -26,13 +26,16 @@ from src.affiliate_automation.analytics.report import (
 from src.affiliate_automation.pilot import analysis
 from src.affiliate_automation.pilot.definition import (
     CREATIVE_SOURCES,
+    DEFAULT_STOP_ROAS,
     Creative,
     PilotDefinition,
     PilotDefinitionError,
+    average_daily_budget,
     load,
     save,
     validate,
 )
+from src.affiliate_automation.pilot.text import render_status_text
 from src.affiliate_automation.services.ads_control.kill_switch import KillSwitch
 from src.affiliate_automation.services.ads_control.policy import policy_from_settings
 
@@ -68,7 +71,14 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--sub-id", required=True, help="Shopee Sub ID used in the ad link, e.g. meta_pilot1")
     init.add_argument("--start-date", required=True, type=_iso_date)
     init.add_argument("--planned-days", type=int, default=14)
-    init.add_argument("--daily-budget", type=_money_arg, help="default: the policy cap per campaign")
+    budget = init.add_mutually_exclusive_group()
+    budget.add_argument("--daily-budget", type=_money_arg, help="Ads Manager daily budget (default: policy cap)")
+    budget.add_argument("--total-budget", type=_money_arg,
+                        help="Ads Manager lifetime budget for the whole pilot, e.g. 350000 for 7 days")
+    init.add_argument("--stop-roas", type=_money_arg, default=DEFAULT_STOP_ROAS,
+                      help=f"stop when cumulative ROAS falls below this (default {DEFAULT_STOP_ROAS})")
+    init.add_argument("--min-spend-before-stop", type=_money_arg,
+                      help="spend needed before the ROAS stop applies (default: 3 x daily budget)")
     init.add_argument("--creative-source", required=True, choices=CREATIVE_SOURCES)
     init.add_argument("--creative-ref", required=True, help="where the video is, or proof of licence")
     init.add_argument("--actor", required=True, help="person responsible for the pilot")
@@ -79,6 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
                             ("evaluate", "end-of-pilot verdict")):
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("--date", type=_iso_date, help="as-of date (default: yesterday)")
+        if name == "status":
+            sub.add_argument("--format", choices=("json", "text"), default="json")
     return parser
 
 
@@ -107,11 +119,20 @@ def main(
         as_of = getattr(arguments, "date", None) or (today or date.today()) - timedelta(days=1)
 
         if arguments.command == "init":
+            if arguments.total_budget is not None:
+                budget_fields = dict(
+                    budget_mode="total", total_budget=arguments.total_budget,
+                    daily_budget=average_daily_budget(arguments.total_budget, arguments.planned_days),
+                )
+            else:
+                budget_fields = dict(daily_budget=arguments.daily_budget or policy.max_campaign_daily_budget)
             definition = PilotDefinition(
                 shop_product_id=arguments.shop_product_id.strip(),
                 meta_campaign_id=arguments.campaign_id.strip(),
                 sub_id=arguments.sub_id.strip(),
-                daily_budget=arguments.daily_budget or policy.max_campaign_daily_budget,
+                **budget_fields,
+                stop_roas=arguments.stop_roas,
+                min_spend_before_stop=arguments.min_spend_before_stop,
                 start_date=arguments.start_date,
                 planned_days=arguments.planned_days,
                 creative=Creative(source=arguments.creative_source, reference=arguments.creative_ref.strip()),
@@ -152,7 +173,7 @@ def main(
         if arguments.command == "status":
             result = _read(settings_obj, engine_obj,
                            lambda session: analysis.pilot_status(session, pilot, as_of, caps=policy))
-            print(serialize_report(result))
+            print(render_status_text(result) if arguments.format == "text" else serialize_report(result))
             return STOP_EXIT_CODE if result["stop_signals"] and result["recommended_action"] != "evaluate" else 0
 
         result = _read(settings_obj, engine_obj,

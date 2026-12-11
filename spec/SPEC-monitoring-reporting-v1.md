@@ -37,6 +37,12 @@ Semua bersifat hanya-baca terhadap staging dan tidak mengubah iklan.
 5. **Laporan periodik teks** untuk Telegram/cron Hermes: `daily` (kemarin vs
    hari sebelumnya) dan `weekly` (7 hari terakhir vs 7 hari sebelumnya), berisi
    KPI dengan perubahan, 5 produk teratas, dan alert.
+6. **Kesegaran data:** laporan, dashboard, dan alert teks menampilkan tanggal
+   komisi dan spend terbaru di staging (tidak dibatasi periode). Komisi dianggap
+   belum mutakhir bila tanggal pesanan terbaru lebih dari 2 hari sebelum akhir
+   periode; laporan lalu menyarankan impor ekspor Shopee terbaru.
+7. **Alert teks** (`alerts --format text`): kosong bila tidak ada alert,
+   sehingga job cron tidak mengirim pesan.
 
 ## Komponen
 
@@ -51,6 +57,7 @@ Semua bersifat hanya-baca terhadap staging dan tidak mengubah iklan.
 ## Di Luar Cakupan V1
 
 - Grafana/Prometheus, endpoint dashboard, dan autentikasi API.
-- Pengiriman otomatis (Telegram, cron) — memakai fitur Hermes Agent, sama
-  seperti digest harian Phase 4.
+- Penjadwal sendiri. Pengiriman memakai cron Hermes Agent (mode `--no-agent`)
+  lewat `agent_tools/cron_jobs.py` dan launcher `scripts/hermes_cron_*.py`;
+  lihat `docs/PILOT_RUNBOOK.md` bagian "Jadwal cron".
 - Alert real-time di luar data yang sudah di-ingest ke staging.

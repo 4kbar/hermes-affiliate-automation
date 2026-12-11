@@ -12,10 +12,11 @@ dan bukti tes sebelum implementasi.
 
 ## Laporan Progres
 
-Diperbarui setiap kali kode selesai diubah. Terakhir: 2026-12-10, Approval &
-Ads Control Engine V1 (`services/ads_control/`: kebijakan, siklus persetujuan,
-kill switch, executor yang selalu diblokir, CLI operator, tool MCP
-`list_approvals`; 81 tes baru, 23 mutasi terbunuh).
+Diperbarui setiap kali kode selesai diubah. Terakhir: 2026-12-11, ambang stop
+pilot yang bisa diatur (bawaan ROAS 1,2), mode budget total, output teks untuk
+status pilot dan alert, baris kesegaran data, serta runner dan launcher cron
+Hermes per job (`agent_tools/cron_jobs.py`, `scripts/hermes_cron_*.py`). Nilai
+tidak berubah: job cron belum aktif karena scheduler Hermes belum berjalan.
 
 **Cara hitung:** setiap butir roadmap bernilai 1 jika selesai dan terverifikasi
 (✅), 0,5 jika kodenya ada tetapi belum tervalidasi dengan data nyata atau
@@ -61,8 +62,9 @@ data nyata.
 **Phase 4** — 🟡 integrasi Hermes Agent (server stdio teruji; belum
 didaftarkan di konfigurasi Hermes) · ✅ MCP server · ✅ tools data kampanye ·
 ✅ tools insights · ✅ tools komisi Shopee · ✅ tools analisis profit ·
-✅ tools rekomendasi · 🟡 scheduler & automated workflow (skrip cron Hermes
-siap; belum dijadwalkan) · 🟡 agent memory &
+✅ tools rekomendasi · 🟡 scheduler & automated workflow (launcher cron per
+job siap dan teruji di staging; scheduler Hermes belum berjalan, belum ada job
+terdaftar) · 🟡 agent memory &
 execution logs (log eksekusi JSONL ada; memory memakai fitur bawaan Hermes)
 
 **Phase 5** — ✅ approval workflow (propose → approve/reject/cancel →
@@ -333,9 +335,14 @@ Dijalankan di staging 2026-12-11 dengan data komisi nyata: dashboard
 30 hari, laporan mingguan, dan alert (nol alert karena belum ada spend)
 berjalan tanpa error.
 
+Tambahan 2026-12-11: baris "Data terakhir" (tanggal komisi dan spend
+terbaru, peringatan bila komisi belum mutakhir) di laporan, dashboard, dan
+alert; `alerts --format text` yang kosong bila tidak ada alert; launcher cron
+`weekly-report`, `daily-report`, dan `alerts`.
+
 Masih terbuka: data kampanye Meta untuk dashboard iklan, net profit, alert,
-dan monitoring kampanye; penjadwalan laporan/alert lewat cron Hermes (perlu
-izin); dan Grafana/Prometheus bila nanti dibutuhkan.
+dan monitoring kampanye; mengaktifkan scheduler Hermes dan mendaftarkan job
+(perlu izin); dan Grafana/Prometheus bila nanti dibutuhkan.
 
 Cakupan awal fase: dashboard performa afiliasi, Meta Ads, komisi Shopee, dan
 net profit; monitoring kampanye; ranking performa produk; alert untuk iklan
@@ -356,6 +363,13 @@ wait_for_validation / continue_testing / scale_up_candidate). Alur
 persetujuan → preflight GO → eksekusi `blocked` → pause manual → uji pause
 tercatat diverifikasi pada database sementara; 20 tes baru, uji mutasi atas
 aturan inti tertangkap.
+
+Tambahan 2026-12-11: ambang stop per pilot (`--stop-roas`, bawaan **1,2**;
+`--min-spend-before-stop`, bawaan 3× rata-rata budget harian), mode budget
+total/lifetime (`--total-budget`, mis. Rp350.000 untuk 7 hari; batasnya total
+spend, hari yang tidak rata hanya menjadi peringatan pacing), `status --format
+text`, launcher cron `pilot-status`, `meta-ingest`, dan `approval-expiry`
+(belum didaftarkan), serta bagian "Risiko & rem di Meta" di runbook.
 
 Peringkat kandidat dari staging (Okt–9 Des 2026): CPA break-even tertinggi
 ±Rp17.000 per pesanan; produk dengan pesanan terbanyak hanya ±Rp5.000 per

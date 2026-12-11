@@ -10,6 +10,8 @@ from datetime import date
 from decimal import Decimal
 from html import escape
 
+from src.affiliate_automation.reporting.monitoring import freshness_line
+
 # Reference palette (dataviz skill): categorical slots 1–3, validated adjacent
 # in both modes; status colours are reserved and always paired with a label.
 _STYLE = """
@@ -377,6 +379,7 @@ def render_dashboard(data: dict, *, generated_at: str) -> str:
 <p class="sub">Periode {escape(str(period['start_date']))} s/d {escape(str(period['end_date']))} ·
 atribusi <b>{escape(attribution['mode'])}</b> (prefix Sub ID iklan “{escape(attribution['ads_sub_id_prefix'])}”) ·
 dibuat {escape(generated_at)} · data staging, hanya-baca</p>
+<p class="sub">{escape(freshness_line(data.get("freshness")))}</p>
 </header>
 
 <section class="tiles" aria-label="Ringkasan">{tiles}</section>

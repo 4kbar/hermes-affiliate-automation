@@ -20,6 +20,8 @@ from src.affiliate_automation.pilot.definition import (
     Creative,
     PilotDefinition,
     PilotDefinitionError,
+    from_dict,
+    average_daily_budget,
     load,
     save,
     validate,
@@ -208,7 +210,7 @@ def test_status_stop_signals(engine):
         seed(db, spend=["50000", "50000", "55000"])
         result = analysis.pilot_status(db, pilot(), START + timedelta(days=2), caps=POLICY)
     codes = [signal["code"] for signal in result["stop_signals"]]
-    assert codes == ["over_cap", "no_orders", "roas_below_one"]
+    assert codes == ["over_cap", "no_orders", "roas_below_stop"]
     assert result["recommended_action"] == "pause"
 
 
@@ -362,3 +364,162 @@ def test_scale_up_needs_minimum_pilot_orders(engine):
     assert result["summary"]["roas_validated"] >= Decimal("1.5")
     assert result["verdict"] == "continue_testing"
     assert "Not yet: ≥ 5 pilot orders." in result["reasons"]
+
+
+# -- stop thresholds and lifetime budget ---------------------------------------
+
+
+def total_pilot(**overrides) -> PilotDefinition:
+    values = dict(planned_days=7, budget_mode="total", total_budget=Decimal("350000"),
+                  daily_budget=Decimal("50000"))
+    values.update(overrides)
+    return pilot(**values)
+
+
+def test_default_stop_roas_is_one_point_two(engine):
+    # ROAS 1.1 makes a little money, but not enough for fees, tax and returns.
+    with Session(engine) as db:
+        seed(db, spend=["50000"] * 3, commissions=[(day, "55000", "Selesai", "meta_pilot1", True) for day in range(3)])
+        as_of = START + timedelta(days=2)
+        default = analysis.pilot_status(db, pilot(), as_of, caps=POLICY)
+        relaxed = analysis.pilot_status(db, pilot(stop_roas=Decimal("1.0")), as_of, caps=POLICY)
+        patient = analysis.pilot_status(db, pilot(min_spend_before_stop=Decimal("200000")), as_of, caps=POLICY)
+    assert pilot().stop_roas == Decimal("1.2")
+    assert [s["code"] for s in default["stop_signals"]] == ["roas_below_stop"]
+    assert default["recommended_action"] == "stop"
+    assert default["thresholds"]["min_spend_before_stop"] == Decimal("150000")
+    assert relaxed["stop_signals"] == [] and patient["stop_signals"] == []
+
+
+def test_roas_stop_needs_three_spend_days(engine):
+    with Session(engine) as db:
+        seed(db, spend=["0", "50000", "50000", "50000"], commissions=[(1, "10000", "Selesai", "meta_pilot1", True)])
+        early = analysis.pilot_status(db, pilot(min_spend_before_stop=Decimal("100000")),
+                                      START + timedelta(days=2), caps=POLICY)
+        later = analysis.pilot_status(db, pilot(min_spend_before_stop=Decimal("100000")),
+                                      START + timedelta(days=3), caps=POLICY)
+    assert "roas_below_stop" not in [s["code"] for s in early["stop_signals"]]
+    assert "roas_below_stop" in [s["code"] for s in later["stop_signals"]]
+
+
+def test_evaluate_uses_pilot_stop_roas(engine):
+    with Session(engine) as db:
+        seed(db, spend=["40000"] * 5, commissions=[(day, "44000", "Selesai", "meta_pilot1", True) for day in range(5)])
+        as_of = START + timedelta(days=13)
+        default = analysis.evaluate(db, pilot(), as_of, caps=POLICY)
+        relaxed = analysis.evaluate(db, pilot(stop_roas=Decimal("1.0")), as_of, caps=POLICY)
+    assert default["verdict"] == "stop" and "stop level 1.2" in default["reasons"][0]
+    assert relaxed["verdict"] == "continue_testing"
+
+
+def test_total_budget_tolerates_uneven_days_but_not_the_total(engine):
+    with Session(engine) as db:
+        seed(db, spend=["80000", "30000", "90000"],
+             commissions=[(day, "80000", "Selesai", "meta_pilot1", True) for day in range(3)])
+        lifetime = analysis.pilot_status(db, total_pilot(), START + timedelta(days=2), caps=POLICY)
+        daily = analysis.pilot_status(db, pilot(planned_days=7), START + timedelta(days=2), caps=POLICY)
+        small = analysis.pilot_status(db, total_pilot(total_budget=Decimal("175000"), daily_budget=Decimal("25000")),
+                                      START + timedelta(days=2), caps=POLICY)
+    assert lifetime["stop_signals"] == []
+    assert lifetime["cumulative"]["budget_limit"] == Decimal("350000")
+    assert lifetime["cumulative"]["budget_remaining"] == Decimal("150000.00")
+    assert any("pacing" in w for w in lifetime["warnings"])
+    assert any("ahead of pace" in w for w in lifetime["warnings"])  # 200k vs 187.5k (1.25 x even pace)
+    assert [s["code"] for s in daily["stop_signals"]] == ["over_cap"]
+    assert [s["code"] for s in small["stop_signals"]] == ["over_total_budget"]
+    assert small["recommended_action"] == "pause"
+
+
+def test_evaluate_total_mode_gates_and_next_budget(engine):
+    with Session(engine) as db:
+        # Day 1 is above the policy cap: fine for a lifetime budget whose total holds.
+        seed(db, spend=["60000", "20000"] + ["40000"] * 5, campaign_status="PAUSED",
+             approvals=[("pause_campaign", "blocked")],
+             commissions=[(day, "70000", "Selesai", "meta_pilot1", True) for day in range(7)])
+        definition = total_pilot(total_budget=Decimal("280000"), daily_budget=Decimal("40000"))
+        result = analysis.evaluate(db, definition, START + timedelta(days=13), caps=POLICY)
+    assert result["verdict"] == "scale_up_candidate"
+    assert result["suggested_next_daily_budget"] == Decimal("48000")
+    assert result["suggested_next_total_budget"] == Decimal("336000")
+
+
+def test_total_mode_validation():
+    assert validate(total_pilot(), ads_sub_id_prefix="meta", policy=POLICY) == []
+    cases = {
+        "total_budget is required": total_pilot(total_budget=None),
+        "average of total_budget": total_pilot(daily_budget=Decimal("40000")),
+        "average daily budget 60000 exceeds": total_pilot(total_budget=Decimal("420000"),
+                                                          daily_budget=Decimal("60000")),
+        "only used when budget_mode": pilot(total_budget=Decimal("350000")),
+        "budget_mode must be": pilot(budget_mode="weekly"),
+        "stop_roas must be between": pilot(stop_roas=Decimal("0.8")),
+        "min_spend_before_stop must be": pilot(min_spend_before_stop=Decimal("800000")),
+    }
+    for expected, definition in cases.items():
+        problems = " ".join(validate(definition, ads_sub_id_prefix="meta", policy=POLICY))
+        assert expected in problems, expected
+    assert validate(pilot(stop_roas=Decimal("1.5")), ads_sub_id_prefix="meta", policy=POLICY) == []
+
+
+def test_old_pilot_file_loads_with_defaults_and_round_trips(tmp_path):
+    old = {key: value for key, value in pilot().as_dict().items()
+           if key not in ("budget_mode", "total_budget", "stop_roas", "min_spend_before_stop")}
+    loaded = from_dict(old)
+    assert (loaded.budget_mode, loaded.total_budget, loaded.stop_roas, loaded.min_spend_before_stop) == \
+        ("daily", None, Decimal("1.2"), None)
+    path = tmp_path / "pilot.json"
+    save(total_pilot(min_spend_before_stop=Decimal("120000")), path)
+    assert load(path) == total_pilot(min_spend_before_stop=Decimal("120000"), created_at=load(path).created_at)
+    with pytest.raises(PilotDefinitionError):
+        from_dict({**old, "stop_roas": "NaN"})
+
+
+def test_cli_init_total_budget_and_thresholds(tmp_path, capsys):
+    config = settings(tmp_path)
+    argv = INIT + ["--planned-days", "7", "--total-budget", "350000", "--stop-roas", "1.3",
+                   "--min-spend-before-stop", "120000"]
+    assert cli.main(argv, settings_obj=config) == 0
+    data = json.loads((tmp_path / "pilot.json").read_text(encoding="utf-8"))
+    assert (data["budget_mode"], data["total_budget"], data["daily_budget"]) == ("total", "350000", "50000")
+    assert (data["stop_roas"], data["min_spend_before_stop"]) == ("1.3", "120000")
+    too_big = INIT + ["--planned-days", "7", "--total-budget", "420000", "--force"]
+    assert cli.main(too_big, settings_obj=config) == 2
+    assert "exceeds the policy cap" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        cli.main(INIT + ["--total-budget", "350000", "--daily-budget", "50000"], settings_obj=config)
+
+
+def test_cli_status_text_format(tmp_path, monkeypatch, capsys, engine):
+    config = settings(tmp_path)
+    save(total_pilot(), tmp_path / "pilot.json")
+    with Session(engine) as db:
+        seed(db, spend=["50000"] * 3)
+
+    def fake_execute(arguments, *, configured_database, engine, summarize):
+        with Session(engine_obj) as session:
+            return summarize(session, None, None)
+
+    engine_obj = engine
+    monkeypatch.setattr(cli, "execute_report", fake_execute)
+    code = cli.main(["status", "--date", "2026-12-03", "--format", "text"], settings_obj=config, engine_obj=engine)
+    out = capsys.readouterr().out
+    assert code == cli.STOP_EXIT_CODE
+    assert out.startswith("Hermes — pilot hari 3/7 (data s/d 2026-12-03)")
+    assert "Spend kumulatif: Rp 150.000 dari Rp 350.000 (sisa Rp 200.000)" in out
+    assert "Batas stop: ROAS < 1,20 setelah spend ≥ Rp 150.000" in out
+    assert "TINDAKAN: STOP di Ads Manager" in out
+
+
+def test_uneven_total_budget_keeps_exact_total_and_floors_the_average():
+    assert average_daily_budget(Decimal("300000"), 7) == Decimal("42857")
+    definition = total_pilot(total_budget=Decimal("300000"), daily_budget=Decimal("42857"))
+    assert validate(definition, ads_sub_id_prefix="meta", policy=POLICY) == []
+    assert definition.budget_limit == Decimal("300000")
+    assert pilot(planned_days=7).budget_limit == Decimal("350000")
+
+
+def test_pacing_warning_only_beyond_a_quarter_ahead(engine):
+    with Session(engine) as db:
+        seed(db, spend=["60000", "60000", "60000"])  # 180k vs 150k even pace: 1.2x
+        result = analysis.pilot_status(db, total_pilot(), START + timedelta(days=2), caps=POLICY)
+    assert not any("ahead of pace" in w for w in result["warnings"])

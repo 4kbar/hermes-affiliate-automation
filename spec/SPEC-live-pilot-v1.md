@@ -30,6 +30,16 @@ dibuat dengan `pilot init`:
 - `creative`: `source` (`own` atau `licensed`) dan `reference` (lokasi file
   atau bukti lisensi) — operator menyatakan hak atas kreatif.
 - `created_by`/`created_at`.
+- `budget_mode`: `daily` (bawaan; budget harian Ads Manager = `daily_budget`)
+  atau `total` (lifetime budget Ads Manager = `total_budget`; `daily_budget`
+  wajib sama dengan rata-ratanya, `total_budget / planned_days` dibulatkan ke
+  bawah, dan rata-rata itu tunduk pada batas kebijakan per hari).
+  `budget_limit` = `total_budget`, atau `daily_budget × planned_days` pada mode
+  harian.
+- `stop_roas` (bawaan **1,2**, rentang 1,0–1,5) dan `min_spend_before_stop`
+  (bawaan 3 × `daily_budget`; harus > 0 dan ≤ `budget_limit`).
+
+File lama tanpa keempat field ini tetap terbaca dengan nilai bawaan.
 
 Komisi pilot = komisi yang salah satu Sub ID-nya **sama persis** dengan
 `sub_id` pilot (tanpa membedakan huruf besar/kecil).
@@ -49,27 +59,37 @@ Komisi pilot = komisi yang salah satu Sub ID-nya **sama persis** dengan
    **persetujuan manusia** berupa permintaan `resume_campaign` berstatus
    `approved`/`blocked`/`executed` untuk kampanye pilot. Informasi:
    `ENABLE_META_WRITE` dan status kill switch.
-4. `status`: monitoring harian — hari ke-N, spend hari itu dan kumulatif,
+4. `status [--format text]`: monitoring harian — hari ke-N, spend hari itu dan kumulatif,
    komisi pilot (tervalidasi/tertunda/batal), pesanan, CPA, ROAS, dan kriteria
    stop. Kode keluar 3 bila kriteria stop terpenuhi (untuk cron).
 5. `evaluate`: evaluasi akhir dan putusan scale-up.
 
 ## Kriteria Stop (status)
 
-- `over_cap`: spend satu hari > `ADS_MAX_CAMPAIGN_DAILY_BUDGET` → pause.
-- `no_orders`: spend kumulatif ≥ 3 × budget harian tanpa pesanan pilot → stop.
-- `roas_below_one`: ≥ 3 hari ber-spend dan spend ≥ Rp150.000 dengan ROAS
-  kumulatif (tervalidasi + tertunda) < 1,0 → stop.
+- `over_cap` (hanya mode `daily`): spend satu hari >
+  `ADS_MAX_CAMPAIGN_DAILY_BUDGET` → pause. Pada mode `total`, hari di atas
+  batas hanya menjadi peringatan *pacing*.
+- `over_total_budget`: spend kumulatif > `budget_limit` → pause.
+- `no_orders`: spend kumulatif ≥ 3 × budget harian (rata-rata) tanpa pesanan
+  pilot → stop.
+- `roas_below_stop`: ≥ 3 hari ber-spend dan spend ≥ `min_spend_before_stop`
+  dengan ROAS kumulatif (tervalidasi + tertunda) < `stop_roas` → stop.
+  ROAS 1,2 dipilih karena ROAS 1,0 belum menutup PPN iklan, pesanan
+  batal/retur setelah validasi, dan waktu operator.
+- Mode `total`: peringatan "ahead of pace" bila spend > 1,25 × laju rata
+  (`budget_limit × hari berjalan / planned_days`).
 - `planned_end`: hari ke-N melewati `planned_days` → evaluasi.
 - Peringatan `stale_spend` bila tidak ada data spend 2 hari terakhir.
 
 ## Putusan Evaluasi
 
-- `stop`: ROAS kumulatif < 1,0 setelah data cukup, atau tanpa pesanan.
+- `stop`: aturan `roas_below_stop` terpenuhi, atau tanpa pesanan.
 - `wait_for_validation`: ROAS dengan komisi tertunda ≥ 1,5 tetapi ROAS
   tervalidasi < 1,5 — tunggu Shopee memvalidasi.
 - `scale_up_candidate`: ≥ 7 hari ber-spend, ROAS tervalidasi ≥ 1,5, ≥ 5
-  pesanan pilot, tidak ada hari melewati batas, dan uji pause tercatat.
+  pesanan pilot, tidak ada hari melewati batas (mode `total`: spend tidak
+  melewati `total_budget`), dan uji pause tercatat. Mode `total` juga memberi
+  `suggested_next_total_budget` = budget harian berikutnya × `planned_days`.
   Kenaikan budget mengikuti kebijakan Phase 5 (maks. 20% per langkah, tetap di
   bawah batas akun).
 - `continue_testing`: selain itu.

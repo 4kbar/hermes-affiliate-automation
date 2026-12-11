@@ -1,5 +1,27 @@
 # Catatan Perubahan
 
+## 2026-12-11 — Ambang stop pilot, budget total, dan launcher cron
+
+- Definisi pilot: `stop_roas` (bawaan 1,2; 1,0–1,5), `min_spend_before_stop`
+  (bawaan 3× budget harian), `budget_mode` `daily`/`total`, dan
+  `total_budget`. File pilot lama tetap terbaca dengan nilai bawaan.
+- `pilot init --total-budget/--stop-roas/--min-spend-before-stop`.
+- Sinyal stop: `roas_below_one` diganti `roas_below_stop` (memakai
+  `stop_roas`); `over_total_budget` baru; pada mode total, hari di atas batas
+  kebijakan menjadi peringatan pacing, bukan pause. `evaluate` memakai ambang
+  yang sama dan memberi `suggested_next_total_budget` pada mode total.
+- `pilot status --format text` dan `reporting.cli alerts --format text`
+  (kosong bila tidak ada alert).
+- Kesegaran data (`freshness`): tanggal komisi dan spend terbaru di laporan
+  teks, dashboard, dan alert.
+- `agent_tools/cron_jobs.py` dan launcher `scripts/hermes_cron_*.py` untuk
+  `weekly-report`, `daily-report`, `alerts`, `pilot-status`, `meta-ingest`,
+  dan `approval-expiry`. Selalu staging; sinyal bisnis di isi pesan, kode
+  keluar non-nol hanya untuk kegagalan job.
+- Runbook: bagian "Risiko & rem di Meta", budget total, ROAS stop 1,2, dan
+  jadwal cron bertahap.
+- Tidak ada perubahan skema, database, atau iklan.
+
 ## 2026-12-11 — Perangkat Controlled Live Pilot Phase 7
 
 - Modul `pilot/`: definisi pilot (`control/pilot.json`, divalidasi terhadap

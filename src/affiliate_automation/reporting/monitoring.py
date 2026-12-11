@@ -239,6 +239,21 @@ def _ranking(products: list[dict]) -> list[dict]:
     return ranked
 
 
+def data_freshness(session: Session, end_date: date) -> dict:
+    """Latest dates present in the data, independent of the report period.
+
+    Shopee commissions arrive only when an export is imported, so a report can
+    look quiet simply because the newest export was never loaded.
+    """
+    last_order = session.scalar(select(func.max(AffiliateCommission.order_date)))
+    last_spend = session.scalar(select(func.max(AdPerformance.report_date)))
+    return {
+        "last_commission_date": last_order,
+        "last_spend_date": last_spend,
+        "commissions_stale": last_order is None or last_order < end_date - timedelta(days=STALE_AFTER_DAYS),
+    }
+
+
 def build_monitoring(
     session: Session,
     start_date: date,
@@ -316,6 +331,7 @@ def build_monitoring(
         "campaigns": campaigns,
         "alerts": _sort_alerts(alerts),
         "caps": asdict(caps),
+        "freshness": data_freshness(session, end_date),
         "decision_rules": profit["decision_rules"],
         "notes": profit["notes"],
     }
@@ -352,6 +368,32 @@ def _change(current, previous) -> str:
     return f"{'+' if percent >= 0 else ''}{percent}%"
 
 
+def freshness_line(freshness: dict | None) -> str:
+    if not freshness:
+        return "Data terakhir: tidak diketahui."
+    commission = freshness["last_commission_date"] or "belum ada"
+    spend = freshness["last_spend_date"] or "belum ada"
+    line = f"Data terakhir: komisi s/d {commission} · spend Meta s/d {spend}"
+    if freshness["commissions_stale"]:
+        line += "\n⚠ Komisi belum mutakhir: impor export Shopee terbaru sebelum menilai angka di atas."
+    return line
+
+
+def render_alerts_text(monitoring: dict, *, limit: int = 15) -> str:
+    """Alerts as plain text; empty string when there are none (silent cron)."""
+    alerts = monitoring["alerts"]
+    if not alerts:
+        return ""
+    span = monitoring["period"]
+    period = str(span["start_date"]) + ("" if span["start_date"] == span["end_date"] else f" s/d {span['end_date']}")
+    lines = [f"Hermes — {len(alerts)} alert ({period})"]
+    lines += [f"[{alert['severity'].upper()}] {alert['message']}" for alert in alerts[:limit]]
+    if len(alerts) > limit:
+        lines.append(f"… dan {len(alerts) - limit} alert lainnya (lihat dashboard).")
+    lines += ["", freshness_line(monitoring.get("freshness")), "Hanya-baca; tidak ada iklan yang diubah."]
+    return "\n".join(lines)
+
+
 def render_period_report(period: str, current: dict, previous: dict) -> str:
     """Telegram-friendly plain text: KPIs with change, top products, alerts."""
     currency = current["currency"]
@@ -373,6 +415,7 @@ def render_period_report(period: str, current: dict, previous: dict) -> str:
         lines.append(f"{title}: {_money(kpis[key], currency)} ({_change(kpis[key], before[key])})")
     lines.append(f"Pesanan: {kpis['orders']} ({_change(kpis['orders'], before['orders'])})")
     lines.append(f"ROAS iklan: {kpis['roas_ads'] or '-'}")
+    lines += ["", freshness_line(current.get("freshness"))]
 
     top = [item for item in current["products"] if item["commission_total"] > 0][:5]
     if top:

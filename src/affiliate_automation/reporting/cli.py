@@ -6,7 +6,7 @@ Nothing here calls Meta or changes ads.
 
   dashboard --start-date --end-date [--out FILE]   write a self-contained HTML file
   report --period daily|weekly [--end-date]        print a text report
-  alerts --start-date --end-date                   print alerts as JSON
+  alerts --start-date --end-date [--format text]   print alerts (text: empty when none)
 """
 
 import argparse
@@ -31,6 +31,7 @@ from src.affiliate_automation.reporting.monitoring import (
     REPORT_PERIODS,
     SpendCaps,
     build_monitoring,
+    render_alerts_text,
     render_period_report,
     report_window,
 )
@@ -58,12 +59,16 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--end-date", type=_iso_date, help="last day included (default: yesterday)")
     common(report)
 
-    alerts = commands.add_parser("alerts", help="print alerts as JSON")
+    alerts = commands.add_parser("alerts", help="print alerts as JSON or text")
     alerts.add_argument("--start-date", required=True, type=_iso_date)
     alerts.add_argument("--end-date", required=True, type=_iso_date)
     alerts.add_argument(
         "--fail-on-critical", action="store_true",
         help="exit with code 3 when any critical alert exists (for cron)",
+    )
+    alerts.add_argument(
+        "--format", choices=("json", "text"), default="json",
+        help="text prints nothing when there are no alerts, so a cron job stays silent",
     )
     common(alerts)
     return parser
@@ -136,11 +141,17 @@ def main(
             lambda session: build_monitoring(session, arguments.start_date, arguments.end_date, **options),
         )
         if arguments.command == "alerts":
-            print(serialize_report({
-                "period": result["period"],
-                "alerts": result["alerts"],
-                "caps": result["caps"],
-            }))
+            if arguments.format == "text":
+                text = render_alerts_text(result)
+                if text:
+                    print(text)
+            else:
+                print(serialize_report({
+                    "period": result["period"],
+                    "alerts": result["alerts"],
+                    "caps": result["caps"],
+                    "freshness": result["freshness"],
+                }))
             critical = any(alert["severity"] == "critical" for alert in result["alerts"])
             return 3 if arguments.fail_on_critical and critical else 0
 

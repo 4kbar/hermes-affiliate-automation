@@ -22,7 +22,9 @@ from src.affiliate_automation.reporting.monitoring import (
     SpendCaps,
     budget_alerts,
     build_monitoring,
+    data_freshness,
     loss_alerts,
+    render_alerts_text,
     render_period_report,
     report_window,
     stale_spend_alerts,
@@ -285,3 +287,56 @@ def test_cli_dashboard_writes_file(monkeypatch, capsys, session, tmp_path):
     assert code == 0
     assert out.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
     assert str(out) in capsys.readouterr().out
+
+
+def test_freshness_reports_latest_data_and_flags_stale_commissions(session):
+    fresh = data_freshness(session, D3)
+    assert fresh == {"last_commission_date": D3, "last_spend_date": D3, "commissions_stale": False}
+    assert data_freshness(session, date(2026, 12, 5))["commissions_stale"] is False  # 2 days tolerated
+    assert data_freshness(session, date(2026, 12, 6))["commissions_stale"] is True
+
+    text = render_period_report("daily", build_monitoring(session, D3, D3), build_monitoring(session, D2, D2))
+    assert "Data terakhir: komisi s/d 2026-12-03 · spend Meta s/d 2026-12-03" in text
+    assert "Komisi belum mutakhir" not in text
+    late = build_monitoring(session, date(2026, 12, 9), date(2026, 12, 9))
+    assert "Komisi belum mutakhir" in render_period_report("daily", late, late)
+    assert "Data terakhir" in render_dashboard(late, generated_at="now")
+
+
+def test_freshness_on_empty_database():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        result = data_freshness(db, D1)
+    engine.dispose()
+    assert result == {"last_commission_date": None, "last_spend_date": None, "commissions_stale": True}
+
+
+def test_alerts_text_is_empty_without_alerts():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        assert render_alerts_text(build_monitoring(db, D1, D1)) == ""
+    engine.dispose()
+
+
+def test_cli_alerts_text_format(monkeypatch, capsys, session):
+    _fake_runner(monkeypatch, session)
+    argv = ["alerts", "--start-date", "2026-12-01", "--end-date", "2026-12-03", "--format", "text"]
+
+    assert cli.main(argv + ["--fail-on-critical"], settings_obj=STAGING, engine_obj=SimpleNamespace()) == 3
+    out = capsys.readouterr().out
+    assert out.startswith("Hermes — ") and "alert (2026-12-01 s/d 2026-12-03)" in out
+    assert "[CRITICAL]" in out and "Data terakhir" in out
+
+
+def test_cli_alerts_text_prints_nothing_when_quiet(monkeypatch, capsys):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        _fake_runner(monkeypatch, db)
+        code = cli.main(["alerts", "--start-date", "2026-12-01", "--end-date", "2026-12-01", "--format", "text"],
+                        settings_obj=STAGING, engine_obj=SimpleNamespace())
+    engine.dispose()
+    assert code == 0
+    assert capsys.readouterr().out == ""
