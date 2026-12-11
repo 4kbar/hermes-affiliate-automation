@@ -74,7 +74,10 @@ semua hal berikut dibuktikan:
   siap dan teruji di staging. Scheduler Hermes aktif sejak 2026-12-11
   (`hermes gateway install`, login item Windows di folder Startup). Job
   terdaftar: `hermes-weekly-report` (Senin 08:00 WIB, `--deliver telegram`,
-  `--catch-up on`); salinan launcher di `%LOCALAPPDATA%\hermes\scripts\`. Job tahap pilot (`meta-ingest`,
+  `--catch-up on`); salinan launcher di `%LOCALAPPDATA%\hermes\scripts\`.
+  Bot Telegram Hermes dipasang pengguna lewat `hermes gateway setup` (token
+  disimpan Hermes, bukan di repo; akses dibatasi ke ID pengguna). Pesan tes
+  dan satu jalan manual laporan mingguan terkirim 2026-12-11. Job tahap pilot (`meta-ingest`,
   `approval-expiry` menulis staging; `pilot-status`) hanya didaftarkan setelah
   pilot dimulai dan dengan izin terpisah.
 - Phase 6 — Monitoring, Dashboard & Reporting: V1 selesai (`reporting/`,

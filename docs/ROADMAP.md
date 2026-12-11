@@ -17,8 +17,9 @@ pilot yang bisa diatur (bawaan ROAS 1,2), mode budget total, output teks untuk
 status pilot dan alert, baris kesegaran data, serta runner dan launcher cron
 Hermes per job (`agent_tools/cron_jobs.py`, `scripts/hermes_cron_*.py`).
 Scheduler Hermes aktif (login item Windows) dan job `hermes-weekly-report`
-terdaftar (Senin 08:00 WIB, kirim ke Telegram). Nilai tidak berubah sampai
-pengiriman pertama terverifikasi.
+terdaftar (Senin 08:00 WIB, kirim ke bot Telegram Hermes). Pengiriman
+terverifikasi: pesan tes dan satu jalan manual laporan mingguan sampai di
+Telegram. Nilai tidak berubah: laporan harian dan job pilot belum dijadwalkan.
 
 **Cara hitung:** setiap butir roadmap bernilai 1 jika selesai dan terverifikasi
 (✅), 0,5 jika kodenya ada tetapi belum tervalidasi dengan data nyata atau
@@ -66,7 +67,8 @@ didaftarkan di konfigurasi Hermes) · ✅ MCP server · ✅ tools data kampanye 
 ✅ tools insights · ✅ tools komisi Shopee · ✅ tools analisis profit ·
 ✅ tools rekomendasi · 🟡 scheduler & automated workflow (launcher cron per
 job siap dan teruji di staging; scheduler aktif, `hermes-weekly-report`
-terdaftar 2026-12-11; pengiriman pertama belum terverifikasi) · 🟡 agent memory &
+terdaftar 2026-12-11, pengiriman Telegram terverifikasi; job lain belum
+dijadwalkan) · 🟡 agent memory &
 execution logs (log eksekusi JSONL ada; memory memakai fitur bawaan Hermes)
 
 **Phase 5** — ✅ approval workflow (propose → approve/reject/cancel →
@@ -343,8 +345,8 @@ alert; `alerts --format text` yang kosong bila tidak ada alert; launcher cron
 `weekly-report`, `daily-report`, dan `alerts`.
 
 Masih terbuka: data kampanye Meta untuk dashboard iklan, net profit, alert,
-dan monitoring kampanye; memverifikasi pengiriman laporan mingguan pertama
-(job `hermes-weekly-report`, Senin 08:00 WIB); job lain perlu izin; dan
+dan monitoring kampanye; laporan mingguan sudah terjadwal dan terkirim ke
+Telegram, sedangkan laporan harian dan job pilot perlu izin; dan
 Grafana/Prometheus bila nanti dibutuhkan.
 
 Cakupan awal fase: dashboard performa afiliasi, Meta Ads, komisi Shopee, dan
