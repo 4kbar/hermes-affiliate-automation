@@ -1,6 +1,12 @@
 # Spesifikasi: Approval & Ads Control Engine — Phase 5 V1
 
-Status: dalam implementasi.
+Status: V1 selesai (tanpa penulisan ke Meta). Antarmuka UI lokal ditambahkan
+kemudian; lihat `SPEC-local-ui-v1.md`.
+
+Keputusan cakupan 2026-12-12: penulisan ke Meta dan `create_campaign` tidak
+akan dibangun dalam roadmap ini; executor tetap `DisabledAdsWriter`. Saluran
+approval resmi adalah UI lokal dan CLI; tidak ada approval lewat Telegram atau
+tool MCP. Lihat `docs/COMPLETION_PLAN.md`.
 
 ## Tujuan
 
@@ -71,8 +77,9 @@ status kill switch memerlukan `--actor` dan dicatat di audit trail.
 
 ## Antarmuka
 
-- CLI `services/ads_control/cli.py`: `propose`, `list`, `approve`, `reject`,
-  `cancel`, `expire`, `execute`, `kill-switch status|engage|release`. Perintah
+- CLI `services/ads_control/cli.py`: `propose`, `list`, `show`, `approve`,
+  `reject`, `cancel`, `expire`, `execute`, `record-budget`,
+  `kill-switch status|engage|release`. Perintah
   tulis menggunakan dry-run kecuali `--commit`.
 - Tool MCP hanya-baca `list_approvals`.
 

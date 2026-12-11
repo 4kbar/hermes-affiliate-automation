@@ -90,7 +90,7 @@ semua hal berikut dibuktikan:
 - UI lokal (`spec/SPEC-local-ui-v1.md`): selesai (Ringkasan, Kampanye,
   Approval, Budget, Kill switch) lewat `scripts/hermes_ui.py`. Halaman
   Kampanye menunggu data spend Meta dari pilot.
-- Catatan verifikasi terakhir: `409 passed, 3 skipped` (2026-12-11); tes
+- Catatan verifikasi terakhir: `409 passed, 3 skipped` (2026-12-12); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 
@@ -161,7 +161,8 @@ semua hal berikut dibuktikan:
 - `src/affiliate_automation/ui/`: UI lokal 127.0.0.1 (FastAPI, HTML dari server);
   launcher `scripts/hermes_ui.py`.
 - `.github/workflows/tests.yml`: CI pytest tanpa secret/database.
-- `tasks/plan.md` dan `tasks/todo.md`: rencana dan daftar tugas Phase 3.
+- `docs/USER_GUIDE.md`: panduan pengguna operator; wajib diperbarui bersama
+  setiap perubahan fitur yang berdampak pada pengguna (aturan di `AGENTS.md`).
 
 ## Perintah Pengembangan
 
@@ -213,9 +214,9 @@ berdasarkan asumsi tanpa spesifikasi dan keputusan produk.
 | --- | --- | --- |
 | Phase 1 — Application Foundation | Konfigurasi, FastAPI, Pydantic Settings, PostgreSQL, model SQLAlchemy, logging terstruktur, keamanan secret, unit test, health check. | Selesai. Dependensi dipin; CI `Tests` tersedia. Pertahankan `ENABLE_META_WRITE=false`. |
 | Phase 2 — Database Readiness & Integrations | PostgreSQL staging, Alembic, Meta read-only, ingestion Meta/Shopee idempoten yang dibatasi ke staging, parser, pagination, integration test. | Kode selesai, termasuk CLI ingestion staging. Akses Meta tervalidasi 2026-12-11 (`connected_empty`, dry-run lulus). Parser Shopee tervalidasi dengan ekspor asli 2026-12-11 (dry-run 1.374 komisi). Tertunda: akun belum punya campaign. |
-| Phase 3 — Affiliate Intelligence & Profit Engine | Kaitan kampanye↔produk dan biaya↔komisi; revenue, net profit, ROAS, break-even; analisis produk/kampanye; rekomendasi scale/maintain/stop dengan rule-based engine. | Profit Engine V1 (atribusi per produk) selesai dengan data tiruan. Menunggu validasi data nyata; atribusi per klik menunggu header ekspor Shopee. |
+| Phase 3 — Affiliate Intelligence & Profit Engine | Kaitan kampanye↔produk dan biaya↔komisi; revenue, net profit, ROAS, break-even; analisis produk/kampanye; rekomendasi scale/maintain/stop dengan rule-based engine. | Profit Engine V1.1 selesai: atribusi per produk + pemisahan komisi iklan/organik via Sub ID (`meta…`). Komisi Shopee asli sudah di staging; validasi ROAS/net profit menunggu spend Meta dari pilot. |
 | Phase 4 — Hermes Agent & MCP Integration | Agent ke API internal, MCP server dan tools baca kampanye/insights/komisi/profit/rekomendasi, scheduler, agent memory, execution logs. | V1 selesai: MCP server stdio hanya-baca dan ringkasan profit harian untuk cron. Belum didaftarkan di Hermes Agent; cron belum dijadwalkan. |
-| Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | V1 selesai tanpa Meta write (`services/ads_control/`): policy, budget guard, approval, kedaluwarsa, audit trail, kill switch. Eksekusi `blocked` selama `ENABLE_META_WRITE=false`; Meta write butuh izin terpisah. |
+| Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | V1 selesai tanpa Meta write (`services/ads_control/`): policy, budget guard, approval, kedaluwarsa, audit trail, kill switch. Eksekusi `blocked` selama `ENABLE_META_WRITE=false`. Keputusan cakupan 2026-12-12: Hermes tidak mengubah iklan (create campaign dan kontrol via Meta API keluar dari roadmap); approval resmi lewat UI lokal, Telegram hanya notifikasi. Rencana sisa: `docs/COMPLETION_PLAN.md`. |
 | Phase 6 — Monitoring, Dashboard & Reporting | Dashboard afiliasi/Meta/Shopee/net profit, ranking produk, alert rugi dan budget, Grafana/Prometheus atau internal, laporan harian/mingguan. | V1 selesai (`reporting/`): dashboard HTML statis, alert, laporan harian/mingguan, tool MCP `monitoring_alerts`. Menunggu data nyata di staging; cron belum dijadwalkan. |
 | Phase 7 — Controlled Live Pilot | Satu produk, kreatif milik sendiri/berizin, Rp50.000/hari, approval manual, monitoring harian, validasi komisi, evaluasi profit, uji pause/stop. | Perangkat selesai (`pilot/`, `docs/PILOT_RUNBOOK.md`); pilot langsung menunggu operator. Hermes tidak mengubah iklan. |
 

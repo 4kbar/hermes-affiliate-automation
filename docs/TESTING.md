@@ -3,7 +3,7 @@
 Jalankan seluruh unit test dari virtual environment proyek:
 
 ```powershell
-python -m pytest -q
+.venv\Scripts\python.exe -m pytest -q
 ```
 
 Tes klien Meta menggunakan `httpx.MockTransport`; tes tidak memakai request
@@ -49,7 +49,7 @@ sementara pada port selain 5432, dengan database bernama
 cluster yang dikonfigurasi. Tanpa variabel tersebut, pytest melewati tes ini.
 Jangan arahkan variabel tersebut ke staging atau production.
 
-Seluruh rangkaian terakhir lulus dengan 409 tes; tiga tes integrasi PostgreSQL
+Seluruh rangkaian terakhir (2026-12-12) lulus dengan 409 tes; tiga tes integrasi PostgreSQL
 opsional dilewati secara default. Ketiga tes integrasi pernah dijalankan
 terpisah terhadap cluster PostgreSQL 17 sementara (sebelum perubahan penutupan
 Phase 2; belum dijalankan ulang). Database staging dan production tidak

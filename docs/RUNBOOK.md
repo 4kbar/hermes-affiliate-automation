@@ -1,5 +1,10 @@
 # Panduan Operasional
 
+Dokumen ini berisi pemeriksaan teknis dan prosedur perubahan database. Rutinitas
+operator (ingestion, laporan, approval, kill switch) ada di
+[USER_GUIDE.md](USER_GUIDE.md), dan langkah pilot ada di
+[PILOT_RUNBOOK.md](PILOT_RUNBOOK.md).
+
 ## Pemeriksaan Rutin
 
 - Periksa ketersediaan proses melalui `GET /health`.

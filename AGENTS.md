@@ -6,6 +6,7 @@
 - Kerjakan pada branch singkat bernama `feature/<deskripsi>`, `fix/<deskripsi>`, atau `chore/<deskripsi>`, lalu ajukan pull request ke `development`.
 - Ajukan pull request rilis hanya dari `development` ke `main`. Jangan merge pull request atau push perubahan tanpa izin eksplisit dari pengguna.
 - Saat pekerjaan siap ditinjau, laporkan branch, file yang diubah, hasil verifikasi, dan risiko yang masih ada.
+- Setiap perubahan fitur yang berdampak pada pengguna (perintah/opsi CLI, halaman UI, ambang, kebijakan, metrik, alert, konfigurasi, job cron, tool MCP, batas keamanan) wajib memperbarui `docs/USER_GUIDE.md` dalam perubahan yang sama, termasuk baris versi dan riwayat revisinya. Lihat bagian "Pemeliharaan dokumen ini" di panduan tersebut.
 
 ## Batasan Keamanan
 

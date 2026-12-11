@@ -1,6 +1,6 @@
 # Peta Jalan Pengembangan Hermes
 
-Diperbarui 2026-12-11. Status mencerminkan kode yang telah diperiksa dan
+Diperbarui 2026-12-12. Status mencerminkan kode yang telah diperiksa dan
 validasi yang tercatat, bukan asumsi bahwa sebuah perintah berhasil.
 
 Roadmap terdiri atas tujuh fase yang ditetapkan pemilik proyek: Application
@@ -12,7 +12,15 @@ dan bukti tes sebelum implementasi.
 
 ## Laporan Progres
 
-Diperbarui setiap kali kode selesai diubah. Terakhir: 2026-12-11, ambang stop
+Diperbarui setiap kali kode selesai diubah. 2026-12-12, keputusan cakupan
+pemilik proyek (lihat [COMPLETION_PLAN.md](COMPLETION_PLAN.md#keputusan-cakupan-2026-12-12)):
+Phase 5 tidak mencakup pembuatan kampanye dan kontrol iklan via Meta API
+(Hermes tidak mengubah iklan; dua butir dikeluarkan, total butir 71 → 69), dan
+UI lokal adalah saluran approval resmi, Telegram hanya untuk notifikasi
+(butir approval menjadi ✅). Progres naik dari 75% ke 78%. Juga 2026-12-12
+(hanya dokumentasi): panduan pengguna `docs/USER_GUIDE.md`, dokumen disinkronkan
+dengan kondisi kode, folder `tasks/` yang sudah selesai dihapus. Sebelumnya
+2026-12-11: ambang stop
 pilot yang bisa diatur (bawaan ROAS 1,2), mode budget total, output teks untuk
 status pilot dan alert, baris kesegaran data, serta runner dan launcher cron
 Hermes per job (`agent_tools/cron_jobs.py`, `scripts/hermes_cron_*.py`).
@@ -34,7 +42,7 @@ kebenarannya bergantung pada format data sumber atau aturan atribusi (misalnya
 revenue dan ROAS) tetap 🟡 sampai divalidasi dengan data nyata, meskipun sudah
 lulus tes dengan data tiruan. Persentase
 fase = nilai ÷ jumlah butir. Progres keseluruhan = total nilai ÷ total butir
-(71), sehingga setiap butir berbobot sama. Angka ini mengukur cakupan, bukan
+(69), sehingga setiap butir berbobot sama. Angka ini mengukur cakupan, bukan
 usaha atau waktu yang tersisa.
 
 | Fase | Nilai | Progres |
@@ -43,10 +51,12 @@ usaha atau waktu yang tersisa.
 | Phase 2 — Database Readiness & Integrations | 9,5 / 10 | `██████████` 95% |
 | Phase 3 — Affiliate Intelligence & Profit Engine | 7 / 11 | `██████░░░░` 64% |
 | Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
-| Phase 5 — Approval & Ads Control Engine | 9,5 / 13 | `███████░░░` 73% |
+| Phase 5 — Approval & Ads Control Engine | 10 / 11 | `█████████░` 91% |
 | Phase 6 — Monitoring, Dashboard & Reporting | 6,5 / 10 | `███████░░░` 65% |
 | Phase 7 — Controlled Live Pilot | 4,5 / 9 | `█████░░░░░` 50% |
-| **Keseluruhan** | **53,5 / 71** | `████████░░` **75%** |
+| **Keseluruhan** | **54 / 69** | `████████░░` **78%** |
+
+Langkah menuju 100% dan keputusan yang diperlukan: [COMPLETION_PLAN.md](COMPLETION_PLAN.md).
 
 <details>
 <summary>Rincian butir per fase</summary>
@@ -78,14 +88,19 @@ dijadwalkan) · 🟡 agent memory &
 execution logs (log eksekusi JSONL ada; memory memakai fitur bawaan Hermes)
 
 **Phase 5** — ✅ approval workflow (propose → approve/reject/cancel →
-execute, transisi atomik) · 🟡 approval via UI/Telegram (UI lokal selesai;
-Telegram belum) · ⬜ pembuatan kampanye (di luar V1) · 🟡 penyesuaian budget
-(usulan + validasi; eksekusi diblokir) · 🟡 pause/resume (usulan + validasi;
-eksekusi diblokir) · ⬜ kontrol iklan via Meta Marketing API (sengaja nonaktif
-sampai ada izin terpisah) · ✅ policy validation · ✅ budget guard ·
+execute, transisi atomik) · ✅ approval via UI lokal (saluran resmi;
+Telegram hanya notifikasi, keputusan 2026-12-12) · 🟡 penyesuaian budget
+(usulan + approval + perubahan manual di Ads Manager + `record-budget`;
+menunggu bukti di pilot) · 🟡 pause/resume (usulan + approval + perubahan
+manual, terverifikasi lewat ingestion; menunggu uji pause di pilot) ·
+✅ policy validation · ✅ budget guard ·
 ✅ spending limit (budget harian kampanye dicatat operator; belum di-ingest
 dari Meta) · ✅ approval expiration · ✅ audit trail · ✅ kill switch
 (fail-closed) · ✅ seluruh perubahan wajib persetujuan manusia
+
+Di luar cakupan sejak 2026-12-12 (tidak dihitung): pembuatan kampanye dan
+kontrol iklan via Meta Marketing API. Bila kelak dibutuhkan, rencanakan sebagai
+fase baru dengan spesifikasi dan izin terpisah.
 
 **Phase 6** — 🟡 dashboard afiliasi · 🟡 dashboard Meta Ads · ✅ dashboard
 komisi Shopee (data nyata staging) · 🟡 dashboard net profit · 🟡 monitoring
@@ -125,8 +140,8 @@ Selesai:
 - Database staging PostgreSQL 17 dibuat dari backup custom yang sudah
   diverifikasi.
 - Setelah migration, staging memiliki tujuh tabel aplikasi serta ledger
-  Alembic `alembic_version`. Seluruh tabel aplikasi tetap kosong; baseline
-  production yang dicatat juga memiliki nol baris pada setiap tabel.
+  Alembic `alembic_version`. Saat itu seluruh tabel kosong; sejak 2026-12-11
+  staging berisi data komisi Shopee asli (lihat Phase 3).
 - Revision `0001_daily_performance_identity` diterapkan ke staging setelah
   disetujui. Revision tercatat, jumlah duplikasi nol, index unik ternormalisasi
   valid dan siap digunakan, serta constraint lama tidak ada. Production tidak
@@ -170,10 +185,8 @@ Implementasi dan validasi integrasi:
   helper publik `get_permissions`. Laporan menyamarkan ID akun, tidak
   menampilkan token/body error, dan membedakan jumlah yang tidak tersedia
   akibat error autentikasi dari koleksi yang kosong.
-- Pemeriksaan CLI terbaru menerima penolakan autentikasi Meta untuk semua
-  endpoint; jumlah data dan izin dilaporkan tidak tersedia. Tidak ada
-  kredensial yang diubah. Perbarui token secara lokal sebelum pemeriksaan
-  kesiapan langsung dapat kembali lulus.
+- Token Meta sempat ditolak (autentikasi gagal); setelah token diperbarui
+  pada 2026-12-11, pemeriksaan kesiapan kembali lulus (`connected_empty`).
 - Tidak ada tabel metadata ad set/iklan terpisah. Kebutuhan saat ini tercakup
   pada performa harian kampanye/iklan; metadata objek dapat direncanakan
   kemudian jika kebutuhan laporan mendukungnya.
@@ -201,9 +214,10 @@ Pemeriksaan operasional yang ditunda (syarat Phase 2 selesai penuh):
 
 ## Phase 3 — Affiliate Intelligence & Profit Engine
 
-**Status: Profit Engine V1 selesai; menunggu validasi data nyata.** Metrik
-biaya iklan, CLI laporan staging hanya-baca, dan Profit Engine V1 dengan
-atribusi per produk (lihat di bawah) tersedia dan teruji dengan data tiruan.
+**Status: Profit Engine V1.1 selesai; menunggu validasi dengan spend nyata.**
+Metrik biaya iklan, CLI laporan staging hanya-baca, dan Profit Engine dengan
+pemisahan komisi iklan/organik (lihat di bawah) tersedia. Sisi komisi sudah
+memakai data Shopee asli; sisi spend menunggu kampanye Meta.
 
 Cakupan fase: menghubungkan kampanye Meta dengan produk afiliasi dan biaya
 iklan dengan komisi Shopee; menghitung ad spend, commission revenue, net
@@ -288,8 +302,9 @@ ke kampanye tertentu, dan biaya selain iklan dalam net profit.
 ## Phase 4 — Hermes Agent & MCP Integration
 
 **Status: V1 selesai; menunggu pendaftaran di Hermes Agent.** MCP server stdio
-hanya-baca (`agent_tools/server.py`) dengan enam tool awal: performa, kampanye,
-komisi, profit, rekomendasi, dan kesiapan Meta. Log eksekusi JSONL tanpa isi
+hanya-baca (`agent_tools/server.py`) dengan delapan tool: performa, kampanye,
+komisi, profit, rekomendasi, kesiapan Meta, `monitoring_alerts` (Phase 6), dan
+`list_approvals` (Phase 5). Log eksekusi JSONL tanpa isi
 hasil. Ringkasan profit harian untuk cron Hermes mode no-agent. Scheduler,
 memory, dan pengiriman Telegram memakai fitur bawaan Hermes Agent. Spesifikasi:
 [SPEC-hermes-mcp-v1.md](../spec/SPEC-hermes-mcp-v1.md).
@@ -312,7 +327,13 @@ kedaluwarsa 24 jam, audit trail, dan kill switch fail-closed. Eksekusi selalu
 berakhir `blocked` selama `ENABLE_META_WRITE=false`. Spesifikasi:
 [SPEC-ads-control-v1.md](../spec/SPEC-ads-control-v1.md).
 
-Cakupan awal fase: approval workflow
+Keputusan cakupan 2026-12-12: Hermes **tidak** mengubah iklan. Pause, resume,
+dan ubah budget selesai bila alurnya (usulan → approval manusia → perubahan
+manual di Ads Manager → bukti lewat ingestion/`record-budget`) terbukti di
+pilot. Pembuatan kampanye dan kontrol via Meta API dikeluarkan dari roadmap.
+Approval resmi lewat UI lokal (dan CLI); Telegram hanya untuk notifikasi.
+
+Cakupan awal fase (sebelum keputusan di atas): approval workflow
 melalui UI atau Telegram; pembuatan kampanye, penyesuaian budget, pause dan
 resume melalui Meta Marketing API; policy validation, budget guard, spending
 limit, approval expiration, audit trail, dan kill switch. Seluruh tindakan yang

@@ -33,6 +33,8 @@ menjawab pertanyaan performa, komisi, profit, dan rekomendasi dari chat
 | `profit_report` | Profit Engine V1 lengkap |
 | `recommendations` | Keputusan scale/maintain/stop per produk (saran) |
 | `meta_readiness` | Pemeriksaan akun Meta langsung, hanya-baca |
+| `monitoring_alerts` | Alert monitoring (ditambahkan di Phase 6) |
+| `list_approvals` | Antrean approval (ditambahkan di Phase 5) |
 
 Hermes mendaftarkan tool sebagai `mcp_hermes_affiliate_<nama_tool>`. Periode
 dibatasi 366 hari.

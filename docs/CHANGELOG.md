@@ -1,5 +1,27 @@
 # Catatan Perubahan
 
+## 2026-12-12 — Panduan pengguna
+
+- `docs/USER_GUIDE.md`: panduan operator berisi aturan keamanan, alur proses,
+  cara kerja tiap fitur (ingestion, Profit Engine, monitoring, UI lokal,
+  approval, pilot, MCP/cron), rutinitas, pemecahan masalah, dan lampiran
+  konfigurasi.
+- `AGENTS.md`: perubahan fitur yang berdampak pada pengguna wajib memperbarui
+  panduan ini dalam perubahan yang sama. README menautkan panduan.
+- Sinkronisasi dokumen dengan kondisi kode: ARCHITECTURE ditulis ulang,
+  DATABASE_DESIGN (revision 0002, kolom komisi, data staging), SECURITY (UI,
+  MCP, kill switch, aktor), INTEGRATION_GUIDE, ROADMAP, HANDOFF_CONTEXT,
+  RUNBOOK, API_DOCUMENTATION, DEPLOYMENT, TESTING, serta spesifikasi MCP dan
+  ads control.
+- Folder `tasks/` (rencana CLI laporan Phase 3, seluruhnya selesai) dihapus.
+- `docs/COMPLETION_PLAN.md`: rencana menuju roadmap 100% (tahapan dan syarat
+  tiap butir), ditautkan dari ROADMAP.
+- Keputusan cakupan pemilik proyek: Hermes tidak mengubah iklan (pembuatan
+  kampanye dan kontrol via Meta API keluar dari roadmap, 71 → 69 butir) dan
+  UI lokal menjadi saluran approval resmi, dengan Telegram hanya untuk
+  notifikasi. Progres roadmap 75% → 78%.
+- Hanya dokumentasi; tidak ada perubahan kode, skema, atau iklan.
+
 ## 2026-12-11 — UI lokal tahap 2–5: Kampanye, Approval, Budget, Kill switch
 
 - Halaman **Kampanye**: efektivitas per kampanye (spend, CTR, CPC, pesanan,

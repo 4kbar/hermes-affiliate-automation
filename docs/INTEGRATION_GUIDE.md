@@ -1,4 +1,7 @@
-# Panduan Integrasi Phase 2
+# Panduan Integrasi
+
+Referensi teknis integrasi dan perintah per modul. Untuk alur kerja operator
+sehari-hari, baca [USER_GUIDE.md](USER_GUIDE.md).
 
 ## Meta Marketing API
 
@@ -37,15 +40,8 @@ database PostgreSQL `hermes_affiliate_staging`, melakukan upsert idempoten,
 dan tidak pernah melakukan commit; pemanggil bertanggung jawab atas
 commit/rollback. Baris tingkat kampanye memakai `meta_ad_id` NULL, sedangkan
 baris tingkat iklan memakai ID iklan Meta. Tidak diperlukan tabel baru untuk
-data performa tersebut. Request ke Meta hanya-baca. Percobaan ingestion
-langsung tidak menemukan kampanye dan di-rollback tanpa commit baris apa pun.
-
-Pemeriksaan kesiapan akun langsung menemukan akun aktif dan izin `ads_read`
-tersedia. Request baca akun, kampanye, ad set, iklan, dan insight akun berhasil,
-dengan nol hasil pada koleksi kampanye/iklan/insight. Perlakukan ini sebagai
-akun yang dapat diakses tetapi kosong, bukan error izin; verifikasi akun
-terpilih dan jalankan kembali pemeriksaan kesiapan setelah data kampanye
-tersedia.
+data performa tersebut. Request ke Meta hanya-baca. Selama akun belum punya
+kampanye, ingestion menghasilkan nol baris; itu bukan error.
 
 Jalankan laporan kesiapan hanya-baca yang dapat diulang dari direktori root
 proyek:
@@ -146,11 +142,10 @@ ditolak, `1` kegagalan eksekusi; setiap kegagalan di-rollback.
 
 ## Perubahan Database
 
-Restore ke `hermes_affiliate_staging` telah divalidasi dan revision
-`0001_daily_performance_identity` diterapkan di sana setelah disetujui.
-Validasi hanya-baca setelah migration lulus. Production tidak dimigrasikan.
-Tinjau [MIGRATIONS.md](MIGRATIONS.md) dan buat backup baru sebelum menjalankan
-migration di masa mendatang.
+Staging berada di revision `0002_commission_traffic_source` (revision `0001`
+dan `0002` diterapkan setelah disetujui). Production tidak dimigrasikan.
+Tinjau [MIGRATIONS.md](MIGRATIONS.md) dan [DATABASE_DESIGN.md](DATABASE_DESIGN.md),
+lalu buat backup baru sebelum menjalankan migration di masa mendatang.
 
 ## CLI Laporan Performa Phase 3
 

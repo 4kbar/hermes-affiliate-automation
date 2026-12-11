@@ -23,3 +23,8 @@ atau body error mentah dari Meta.
 
 Parsing laporan Shopee saat ini tersedia sebagai service Python, bukan endpoint
 HTTP. Tidak ada endpoint yang mengubah iklan Meta.
+
+API ini belum memiliki autentikasi: jalankan hanya di `127.0.0.1`. Laporan
+profit, monitoring, approval, dan budget **tidak** tersedia lewat API ini;
+gunakan CLI atau UI lokal (`scripts/hermes_ui.py`, aplikasi terpisah di port
+8765). Lihat [USER_GUIDE.md](USER_GUIDE.md).
