@@ -66,6 +66,9 @@ semua hal berikut dibuktikan:
   2026-12-11 (backup `D:\Hermes\backups\staging-pre-0002-20261211-155458.dump`);
   staging kini berisi 118 produk dan 1.374 komisi Shopee asli, prefix Sub ID iklan `ADS_SUB_ID_PREFIX`
   (default `meta`). Profit engine default `--attribution sub_id`.
+- Phase 7 — Controlled Live Pilot: perangkat selesai (`pilot/`), panduan di
+  `docs/PILOT_RUNBOOK.md`, definisi pilot di `control/pilot.json`
+  (`PILOT_FILE_PATH`). Pilot langsung dijalankan operator di Ads Manager.
 - Phase 6 — Monitoring, Dashboard & Reporting: V1 selesai (`reporting/`,
   `reports/` diabaikan git). Lihat `spec/SPEC-monitoring-reporting-v1.md`.
 - CLI menghasilkan JSON dari data performa yang sudah tersimpan; mendukung
@@ -198,7 +201,7 @@ berdasarkan asumsi tanpa spesifikasi dan keputusan produk.
 | Phase 4 — Hermes Agent & MCP Integration | Agent ke API internal, MCP server dan tools baca kampanye/insights/komisi/profit/rekomendasi, scheduler, agent memory, execution logs. | V1 selesai: MCP server stdio hanya-baca dan ringkasan profit harian untuk cron. Belum didaftarkan di Hermes Agent; cron belum dijadwalkan. |
 | Phase 5 — Approval & Ads Control Engine | Approval via UI/Telegram, create/budget/pause/resume kampanye via Meta, policy validation, budget guard, spending limit, expiration, audit trail, kill switch. | V1 selesai tanpa Meta write (`services/ads_control/`): policy, budget guard, approval, kedaluwarsa, audit trail, kill switch. Eksekusi `blocked` selama `ENABLE_META_WRITE=false`; Meta write butuh izin terpisah. |
 | Phase 6 — Monitoring, Dashboard & Reporting | Dashboard afiliasi/Meta/Shopee/net profit, ranking produk, alert rugi dan budget, Grafana/Prometheus atau internal, laporan harian/mingguan. | V1 selesai (`reporting/`): dashboard HTML statis, alert, laporan harian/mingguan, tool MCP `monitoring_alerts`. Menunggu data nyata di staging; cron belum dijadwalkan. |
-| Phase 7 — Controlled Live Pilot | Satu produk, kreatif milik sendiri/berizin, Rp50.000/hari, approval manual, monitoring harian, validasi komisi, evaluasi profit, uji pause/stop. | Belum dimulai; bergantung pada Phase 3, 5, dan 6. |
+| Phase 7 — Controlled Live Pilot | Satu produk, kreatif milik sendiri/berizin, Rp50.000/hari, approval manual, monitoring harian, validasi komisi, evaluasi profit, uji pause/stop. | Perangkat selesai (`pilot/`, `docs/PILOT_RUNBOOK.md`); pilot langsung menunggu operator. Hermes tidak mengubah iklan. |
 
 ### Urutan kerja yang disarankan
 

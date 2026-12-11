@@ -35,8 +35,8 @@ usaha atau waktu yang tersisa.
 | Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
 | Phase 5 — Approval & Ads Control Engine | 9,5 / 13 | `███████░░░` 73% |
 | Phase 6 — Monitoring, Dashboard & Reporting | 6,5 / 10 | `███████░░░` 65% |
-| Phase 7 — Controlled Live Pilot | 0 / 9 | `░░░░░░░░░░` 0% |
-| **Keseluruhan** | **49 / 71** | `███████░░░` **69%** |
+| Phase 7 — Controlled Live Pilot | 4,5 / 9 | `█████░░░░░` 50% |
+| **Keseluruhan** | **53,5 / 71** | `████████░░` **75%** |
 
 <details>
 <summary>Rincian butir per fase</summary>
@@ -82,7 +82,12 @@ kampanye · ✅ ranking produk (data nyata staging) · 🟡 alert iklan merugi �
 Grafana/Prometheus) · 🟡 laporan harian & mingguan (berjalan di staging; belum
 dijadwalkan). Butir 🟡 yang tersisa menunggu data kampanye Meta.
 
-**Phase 7** — belum dimulai; seluruh butir ⬜ (lihat bagian fase di bawah).
+**Phase 7** — 🟡 satu produk (`pilot candidates` dari data nyata) · 🟡 kreatif
+milik sendiri/berizin (dicatat di definisi pilot) · 🟡 budget Rp50.000/hari
+ditegakkan · 🟡 persetujuan manual sebelum berjalan (gerbang `preflight`) ·
+🟡 monitoring harian · 🟡 validasi komisi aktual · 🟡 evaluasi profit · 🟡 uji
+pause/stop · 🟡 evaluasi scale-up. Perangkat selesai dan teruji; semua butir
+menunggu pilot sungguhan yang dijalankan operator.
 
 </details>
 
@@ -339,7 +344,28 @@ dashboard internal; laporan performa harian dan mingguan.
 
 ## Phase 7 — Controlled Live Pilot
 
-**Status: belum dimulai; bergantung pada Phase 3, 5, dan 6.** Cakupan: pilot
+**Status: perangkat pilot selesai; pilot langsung belum berjalan.**
+Spesifikasi: [SPEC-live-pilot-v1.md](../spec/SPEC-live-pilot-v1.md); panduan
+operator: [PILOT_RUNBOOK.md](PILOT_RUNBOOK.md). Modul `pilot/` (hanya-baca
+terhadap staging; iklan diubah manual oleh operator di Ads Manager):
+`candidates` (peringkat produk menurut CPA break-even dari komisi nyata),
+`init` (definisi pilot di `control/pilot.json`, diabaikan git), `preflight`
+(gerbang GO/NO-GO termasuk persetujuan manusia), `status` (monitoring harian,
+kode keluar 3 untuk sinyal stop), dan `evaluate` (putusan stop /
+wait_for_validation / continue_testing / scale_up_candidate). Alur
+persetujuan → preflight GO → eksekusi `blocked` → pause manual → uji pause
+tercatat diverifikasi pada database sementara; 20 tes baru, uji mutasi atas
+aturan inti tertangkap.
+
+Peringkat kandidat dari staging (Okt–9 Des 2026): CPA break-even tertinggi
+±Rp17.000 per pesanan; produk dengan pesanan terbanyak hanya ±Rp5.000 per
+pesanan, sehingga iklan untuk produk itu harus menghasilkan pesanan di bawah
+Rp5.000 agar tidak rugi.
+
+Masih terbuka (oleh operator): memilih produk, menyiapkan kreatif, membuat
+link bertag dan kampanye, persetujuan, menjalankan pilot, dan evaluasi.
+
+Cakupan awal fase: pilot
 dengan satu produk dan video kreatif milik sendiri atau berizin, budget awal
 Rp50.000/hari yang ditegakkan oleh budget guard, persetujuan manual sebelum
 kampanye berjalan, monitoring harian, validasi komisi aktual Shopee, evaluasi

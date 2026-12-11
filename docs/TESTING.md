@@ -45,7 +45,7 @@ sementara pada port selain 5432, dengan database bernama
 cluster yang dikonfigurasi. Tanpa variabel tersebut, pytest melewati tes ini.
 Jangan arahkan variabel tersebut ke staging atau production.
 
-Seluruh rangkaian terakhir lulus dengan 279 tes; tiga tes integrasi PostgreSQL
+Seluruh rangkaian terakhir lulus dengan 299 tes; tiga tes integrasi PostgreSQL
 opsional dilewati secara default. Ketiga tes integrasi pernah dijalankan
 terpisah terhadap cluster PostgreSQL 17 sementara (sebelum perubahan penutupan
 Phase 2; belum dijalankan ulang). Database staging dan production tidak

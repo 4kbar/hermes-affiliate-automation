@@ -1,5 +1,17 @@
 # Catatan Perubahan
 
+## 2026-12-11 — Perangkat Controlled Live Pilot Phase 7
+
+- Modul `pilot/`: definisi pilot (`control/pilot.json`, divalidasi terhadap
+  kebijakan Phase 5 dan prefix Sub ID), peringkat kandidat menurut CPA
+  break-even, gerbang GO/NO-GO `preflight` (termasuk persetujuan manusia),
+  monitoring harian dengan sinyal stop, dan evaluasi scale-up.
+- Komisi pilot dihitung dari Sub ID yang sama persis dengan Sub ID pilot.
+- Setting `PILOT_FILE_PATH`; panduan operator `docs/PILOT_RUNBOOK.md`;
+  spesifikasi `spec/SPEC-live-pilot-v1.md`.
+- 20 tes baru; uji mutasi atas aturan inti tertangkap. Tidak ada perubahan
+  skema, database, atau iklan.
+
 ## 2026-12-11 — Migration 0002 dan data Shopee nyata di staging
 
 - Backup staging diverifikasi, lalu `0002_commission_traffic_source`

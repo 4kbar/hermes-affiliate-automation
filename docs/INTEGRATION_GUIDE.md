@@ -328,6 +328,14 @@ Batas alert spend memakai `ADS_MAX_CAMPAIGN_DAILY_BUDGET` dan
 menerima `--attribution sub_id|product`. File di `reports/` berisi data akun:
 jangan dibagikan atau di-commit (folder diabaikan git).
 
+## Controlled Live Pilot (Phase 7)
+
+Ikuti [PILOT_RUNBOOK.md](PILOT_RUNBOOK.md). Ringkasan perintah
+(`src.affiliate_automation.pilot.cli`): `candidates`, `init`, `preflight`,
+`status`, dan `evaluate`. Semua perintah hanya-baca terhadap staging kecuali
+`init`, yang menulis file lokal `control/pilot.json`. `status` keluar dengan
+kode 3 bila ada sinyal stop, dan `preflight` dengan kode 1 bila NO-GO.
+
 ## Approval & Ads Control (Phase 5)
 
 Mesin kontrol hanya menyiapkan dan mencatat keputusan; **tidak ada iklan yang
