@@ -87,10 +87,10 @@ semua hal berikut dibuktikan:
 - CLI menargetkan `hermes_affiliate_staging`, memverifikasi nama database aktif,
   dan menggunakan transaksi PostgreSQL read-only. CLI tidak menghubungi Meta.
 - Parser impor Shopee CSV/XLSX dan layanan analytics telah tersedia.
-- UI lokal (`spec/SPEC-local-ui-v1.md`): tahap 1 selesai, halaman Ringkasan
-  hanya-baca lewat `scripts/hermes_ui.py`. Tahap berikutnya: Kampanye
-  (efektivitas per kampanye), lalu Approval dan Budget.
-- Catatan verifikasi terakhir: `354 passed, 3 skipped` (2026-12-11); tes
+- UI lokal (`spec/SPEC-local-ui-v1.md`): selesai (Ringkasan, Kampanye,
+  Approval, Budget, Kill switch) lewat `scripts/hermes_ui.py`. Halaman
+  Kampanye menunggu data spend Meta dari pilot.
+- Catatan verifikasi terakhir: `409 passed, 3 skipped` (2026-12-11); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 

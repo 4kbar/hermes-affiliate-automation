@@ -20,10 +20,12 @@ Scheduler Hermes aktif (login item Windows) dan job `hermes-weekly-report`
 terdaftar (Senin 08:00 WIB, kirim ke bot Telegram Hermes). Pengiriman
 terverifikasi: pesan tes dan satu jalan manual laporan mingguan sampai di
 Telegram. Nilai tidak berubah: laporan harian dan job pilot belum dijadwalkan.
-UI lokal tahap 1 (`ui/`, `scripts/hermes_ui.py`, spesifikasi
-`spec/SPEC-local-ui-v1.md`): halaman Ringkasan hanya-baca di 127.0.0.1 dengan
-token akses, cek Host/Origin dan CSRF. Nilai belum berubah: aksi approval dan
-budget lewat UI menyusul di tahap 3–4.
+UI lokal selesai (`ui/`, `scripts/hermes_ui.py`, spesifikasi
+`spec/SPEC-local-ui-v1.md`): Ringkasan, efektivitas per kampanye, approval,
+pencatatan budget, dan kill switch di 127.0.0.1 dengan token akses, cek
+Host/Origin dan CSRF. Nilai belum berubah: butir Phase 5 "approval via
+UI/Telegram" tetap 🟡 karena approval lewat Telegram belum ada, dan butir
+monitoring kampanye Phase 6 menunggu data kampanye Meta.
 
 **Cara hitung:** setiap butir roadmap bernilai 1 jika selesai dan terverifikasi
 (✅), 0,5 jika kodenya ada tetapi belum tervalidasi dengan data nyata atau
@@ -76,8 +78,8 @@ dijadwalkan) · 🟡 agent memory &
 execution logs (log eksekusi JSONL ada; memory memakai fitur bawaan Hermes)
 
 **Phase 5** — ✅ approval workflow (propose → approve/reject/cancel →
-execute, transisi atomik) · 🟡 approval via UI/Telegram (CLI operator; belum
-UI/Telegram) · ⬜ pembuatan kampanye (di luar V1) · 🟡 penyesuaian budget
+execute, transisi atomik) · 🟡 approval via UI/Telegram (UI lokal selesai;
+Telegram belum) · ⬜ pembuatan kampanye (di luar V1) · 🟡 penyesuaian budget
 (usulan + validasi; eksekusi diblokir) · 🟡 pause/resume (usulan + validasi;
 eksekusi diblokir) · ⬜ kontrol iklan via Meta Marketing API (sengaja nonaktif
 sampai ada izin terpisah) · ✅ policy validation · ✅ budget guard ·

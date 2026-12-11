@@ -19,9 +19,11 @@ from src.affiliate_automation.models import (
     AdPerformance,
     AffiliateCommission,
     AffiliateProduct,
+    ApprovalAuditLog,
     ApprovalRequest,
     Base,
 )
+from src.affiliate_automation.ui.campaigns import campaign_effectiveness, roas_band
 from src.affiliate_automation.pilot.definition import Creative, PilotDefinition, save
 from src.affiliate_automation.ui import __main__ as ui_main
 from src.affiliate_automation.ui.app import create_app
@@ -68,7 +70,9 @@ def session():
         campaign = AdCampaign(meta_campaign_id="120001", campaign_name="Pilot <b>masker</b>",
                               product_id=product.id, status="ACTIVE", daily_budget=Decimal("50000"),
                               currency="IDR")
-        db.add(campaign)
+        paused = AdCampaign(meta_campaign_id="120002", campaign_name="Cadangan", status="PAUSED",
+                            daily_budget=Decimal("20000"), currency="IDR")
+        db.add_all([campaign, paused])
         db.flush()
         for day in (D1, D2, D3):
             db.add(AdPerformance(campaign_id=campaign.id, report_date=day, spend=Decimal("50000"),
@@ -81,7 +85,8 @@ def session():
         ])
         db.add_all([
             ApprovalRequest(campaign_id=campaign.id, action="set_daily_budget", status="pending",
-                            reason="Naikkan <script>alert(1)</script> budget", new_budget=Decimal("45000"),
+                            reason="Naikkan <script>alert(1)</script> budget", old_budget=Decimal("50000"),
+                            new_budget=Decimal("45000"),
                             requested_by="akbar", expires_at=NOW + timedelta(hours=5)),
             ApprovalRequest(campaign_id=campaign.id, action="pause_campaign", status="approved",
                             reason="Uji pause pilot", requested_by="akbar", approved_by="akbar",
@@ -94,9 +99,22 @@ def session():
     engine.dispose()
 
 
+def session_writer(session):
+    """Stand-in for execute_ingestion: one transaction, committed only when asked."""
+    def write(job, commit):
+        try:
+            result = job(session)
+        except BaseException:
+            session.rollback()
+            raise
+        session.commit() if commit else session.rollback()
+        return result
+    return write
+
+
 def backend(session, tmp_path, **overrides) -> Backend:
-    return Backend(settings(tmp_path, **overrides), reader=lambda job: job(session), today=lambda: TODAY,
-                   clock=lambda: NOW)
+    return Backend(settings(tmp_path, **overrides), reader=lambda job: job(session),
+                   writer=session_writer(session), today=lambda: TODAY, clock=lambda: NOW)
 
 
 def client(app_backend: Backend, *, authed: bool = True) -> TestClient:
@@ -342,3 +360,414 @@ def test_launcher_forces_staging_and_passes_arguments(monkeypatch):
 
     assert exit_info.value.code == 0 and calls == [["--no-browser"]]
     assert os.environ["DB_NAME"] == STAGING_DATABASE
+
+
+
+# -- campaigns (stage 2) ----------------------------------------------------------------
+
+
+def campaigns_table(page: str) -> str:
+    return page.split("<h2>Efektivitas per kampanye</h2>")[1].split("</section>")[0]
+
+
+def test_campaigns_page_shows_effectiveness_per_campaign(session, tmp_path):
+    page = client(backend(session, tmp_path)).get("/campaigns").text
+    table = campaigns_table(page)
+
+    assert "2026-11-27 s/d 2026-12-03 · atribusi sub_id" in page
+    assert "Pilot &lt;b&gt;masker&lt;/b&gt;" in table and "<b>masker</b>" not in page
+    assert "Rp 150.000" in table and "Rp 60.000" in table and "-Rp 90.000" in table
+    assert "0,40" in table and "▲ di bawah stop" in table and "Stop" in table
+    assert "4,00%" in table  # 120 clicks / 3000 impressions
+    assert "Cadangan" not in table  # paused and no spend in the period
+    assert 'href="/campaigns/120001?days=7&amp;attribution=sub_id"' in table
+
+
+def test_campaigns_page_marks_the_pilot_threshold(session, tmp_path):
+    write_pilot(tmp_path)
+    page = client(backend(session, tmp_path)).get("/campaigns").text
+    assert '<span class="pill">PILOT</span>' in campaigns_table(page)
+    assert "Kampanye pilot memakai stop &lt; 1,20" in page
+
+
+def test_campaigns_custom_period(session, tmp_path):
+    page = client(backend(session, tmp_path)).get("/campaigns?start=2026-12-02&end=2026-12-03").text
+    assert "2026-12-02 s/d 2026-12-03" in page and "Rp 100.000" in campaigns_table(page)
+    assert 'value="2026-12-02"' in page
+
+
+@pytest.mark.parametrize("query", [
+    "start=2026-12-03&end=2026-12-01", "start=2026-12-01", "start=kemarin&end=2026-12-01",
+    "start=2026-01-01&end=2026-12-01", "days=5", "days=x", "attribution=klik",
+])
+def test_campaigns_rejects_bad_filters(session, tmp_path, query):
+    response = client(backend(session, tmp_path)).get(f"/campaigns?{query}")
+    assert response.status_code == 400
+
+
+def test_unmapped_campaign_shows_spend_only(session, tmp_path):
+    other = AdCampaign(meta_campaign_id="130001", campaign_name="Tanpa produk", status="ACTIVE", currency="IDR")
+    session.add(other)
+    session.flush()
+    session.add(AdPerformance(campaign_id=other.id, report_date=D2, spend=Decimal("25000"),
+                              impressions=500, clicks=10))
+    session.commit()
+
+    data = backend(session, tmp_path).campaigns(D1, D3, "sub_id")
+    row = next(item for item in data["campaigns"] if item["meta_campaign_id"] == "130001")
+    assert row["attribution"] == "unmapped" and row["revenue"] is None and row["roas_band"] is None
+    assert data["totals"]["spend"] == Decimal("175000") and data["totals"]["revenue"] == Decimal("60000")
+    table = campaigns_table(client(backend(session, tmp_path)).get("/campaigns").text)
+    assert "belum dipetakan ke produk" in table
+
+
+def test_campaign_numbers_match_the_profit_engine(session):
+    data = campaign_effectiveness(session, D1, D3)
+    row = data["campaigns"][0]
+    assert (row["spend"], row["revenue"], row["orders"]) == (Decimal("150000"), Decimal("60000"), 3)
+    assert row["roas"] == Decimal("0.4") and row["recommendation"]["decision"] == "stop"
+    assert row["stop_roas"] == Decimal("1.0")
+    pilot_view = campaign_effectiveness(session, D1, D3, pilot_campaign_id="120001",
+                                        pilot_stop_roas=Decimal("1.2"))
+    assert pilot_view["campaigns"][0]["stop_roas"] == Decimal("1.2")
+
+
+def test_roas_band_edges():
+    bands = dict(stop_below=Decimal("1.2"), scale_at=Decimal("1.5"))
+    assert roas_band(None, **bands) is None
+    assert roas_band(Decimal("1.19"), **bands) == "below_stop"
+    assert roas_band(Decimal("1.2"), **bands) == "between"
+    assert roas_band(Decimal("1.5"), **bands) == "scale"
+
+
+def test_campaign_detail_page(session, tmp_path):
+    page = client(backend(session, tmp_path)).get("/campaigns/120001?days=14").text
+    assert "Pilot &lt;b&gt;masker&lt;/b&gt;" in page and "2026-11-20 s/d 2026-12-03" in page
+    assert "data-line-chart" in page and "Komisi kampanye" in page
+    assert page.count("<tr><td>2026-1") >= 14  # one row per day
+    assert "Belum ada pencatatan budget." in page
+    history = page.split("<h2>Riwayat approval</h2>")[1]
+    assert all(f'href="/approvals/{number}"' in history for number in (1, 2, 3))
+    assert 'href="/approvals/new?campaign=120001&amp;action=pause_campaign"' in page
+    assert "<script>alert(1)</script>" not in page
+
+
+def test_campaign_detail_without_spend_and_unknown_ids(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    page = test_client.get("/campaigns/120002").text
+    assert "Cadangan" in page and "Belum ada spend pada periode ini." in page
+    assert "Komisi tidak bisa diatribusikan" in page
+    assert test_client.get("/campaigns/999999").status_code == 404
+    assert test_client.get("/campaigns/abc").status_code == 400
+
+
+# -- approvals (stage 3) -------------------------------------------------------------------
+
+
+def post(test_client, url, data, **kwargs):
+    return test_client.post(url, data=data, headers={"origin": "http://testserver"}, follow_redirects=False,
+                            **kwargs)
+
+
+def request_row(session, request_id):
+    session.expire_all()
+    return session.get(ApprovalRequest, request_id)
+
+
+def audit_events(session):
+    session.expire_all()
+    return [(row.approval_request_id, row.event_type, row.actor) for row in session.query(ApprovalAuditLog)]
+
+
+def test_approvals_list_and_filter(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    page = test_client.get("/approvals").text
+    assert all(f'href="/approvals/{number}"' in page for number in (1, 2, 3))
+    pending = test_client.get("/approvals?status=pending").text
+    assert 'href="/approvals/1"' in pending and 'href="/approvals/2"' not in pending
+    assert test_client.get("/approvals?status=bogus").status_code == 400
+
+
+def test_approval_detail_offers_actions_only_when_open(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    page = test_client.get("/approvals/1").text
+    assert "Rp 50.000 → Rp 45.000" in page and 'name="csrf" value="test-csrf-token"' in page
+    assert 'value="approve"' in page and "&lt;script&gt;" in page
+    closed = test_client.get("/approvals/3").text
+    assert "sudah ditutup" in closed and 'value="approve"' not in closed
+    approved = test_client.get("/approvals/2").text
+    assert 'value="approve"' not in approved and 'value="reject"' in approved and "Ads Manager" in approved
+    assert test_client.get("/approvals/999").status_code == 404
+    assert test_client.get("/approvals/abc").status_code == 400
+
+
+def test_decision_preview_changes_nothing(session, tmp_path):
+    response = post(client(backend(session, tmp_path)), "/approvals/1/decide",
+                    {"csrf": CSRF, "step": "preview", "decision": "approve", "actor": "akbar", "note": "ok"})
+    assert response.status_code == 200
+    assert "Konfirmasi setujui" in response.text and "Status akan berubah menjadi <b>Disetujui</b>" in response.text
+    assert request_row(session, 1).status == "pending" and audit_events(session) == []
+
+
+def test_decision_confirm_commits_with_audit(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    response = post(test_client, "/approvals/1/decide",
+                    {"csrf": CSRF, "step": "confirm", "decision": "approve", "actor": "akbar", "note": "ok"})
+    assert response.status_code == 303 and response.headers["location"] == "/approvals/1?done=approve"
+    assert "hermes_ui_actor=akbar" in response.headers["set-cookie"]
+    row = request_row(session, 1)
+    assert (row.status, row.approved_by) == ("approved", "akbar")
+    assert audit_events(session) == [(1, "approved", "akbar")]
+    page = test_client.get("/approvals/1?done=approve").text
+    assert "Permintaan disetujui" in page and 'value="akbar"' in page
+
+
+@pytest.mark.parametrize("csrf", [None, "", "wrong"])
+def test_decision_needs_csrf(session, tmp_path, csrf):
+    data = {"step": "confirm", "decision": "approve", "actor": "akbar"}
+    if csrf is not None:
+        data["csrf"] = csrf
+    response = post(client(backend(session, tmp_path)), "/approvals/1/decide", data)
+    assert response.status_code == 400 and request_row(session, 1).status == "pending"
+
+
+def test_decision_refuses_system_actor_and_unknown_decision(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    response = post(test_client, "/approvals/1/decide",
+                    {"csrf": CSRF, "step": "confirm", "decision": "approve", "actor": "hermes"})
+    assert response.status_code == 400 and "system actor" in response.text
+    for decision in ("execute", "_actor", "list_requests"):
+        response = post(test_client, "/approvals/1/decide",
+                        {"csrf": CSRF, "step": "confirm", "decision": decision, "actor": "akbar"})
+        assert response.status_code == 400 and "Unknown decision" in response.text
+    assert request_row(session, 1).status == "pending" and audit_events(session) == []
+
+
+def test_overdue_request_is_expired_instead(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    form = {"csrf": CSRF, "decision": "reject", "actor": "akbar"}
+    preview = post(test_client, "/approvals/2/decide", form | {"step": "preview"})
+    assert "lewat tenggat" in preview.text and request_row(session, 2).status == "approved"
+    confirm = post(test_client, "/approvals/2/decide", form | {"step": "confirm"})
+    assert confirm.headers["location"] == "/approvals/2"
+    assert request_row(session, 2).status == "expired"
+
+
+def test_propose_preview_then_confirm(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    form_page = test_client.get("/approvals/new?campaign=120002&action=set_daily_budget").text
+    assert '<option value="120002" selected>' in form_page
+    assert '<option value="set_daily_budget" selected>' in form_page
+    values = {"csrf": CSRF, "action": "set_daily_budget", "campaign_id": "120002", "new_budget": "22000",
+              "reason": "Naikkan sedikit untuk uji", "actor": "akbar"}
+
+    preview = post(test_client, "/approvals/new", values | {"step": "preview"})
+    assert preview.status_code == 200 and "Konfirmasi ajukan" in preview.text
+    assert "Rp 20.000 → Rp 22.000" in preview.text
+    assert session.query(ApprovalRequest).count() == 3
+
+    confirm = post(test_client, "/approvals/new", values | {"step": "confirm"})
+    assert confirm.status_code == 303 and confirm.headers["location"] == "/approvals/4?done=proposed"
+    row = request_row(session, 4)
+    assert (row.status, row.requested_by, row.new_budget) == ("pending", "akbar", Decimal("22000"))
+    assert (4, "proposed", "akbar") in audit_events(session)
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"new_budget": "30000"}, "Increase exceeds 20%"),
+    ({"action": "pause_campaign", "new_budget": ""}, "already paused"),
+    ({"reason": "pendek"}, "at least 10 characters"),
+    ({"campaign_id": "120001", "new_budget": "40000"}, "already has an open request"),
+    ({"actor": "bot"}, "system actor"),
+])
+def test_propose_shows_policy_violations(session, tmp_path, changes, message):
+    values = {"csrf": CSRF, "step": "confirm", "action": "set_daily_budget", "campaign_id": "120002",
+              "new_budget": "22000", "reason": "Naikkan sedikit untuk uji", "actor": "akbar"} | changes
+    response = post(client(backend(session, tmp_path)), "/approvals/new", values)
+    assert response.status_code == 400 and message in response.text
+    assert 'name="reason"' in response.text  # the form is shown again
+    assert session.query(ApprovalRequest).count() == 3
+
+
+def test_propose_rejects_unknown_action(session, tmp_path):
+    response = post(client(backend(session, tmp_path)), "/approvals/new",
+                    {"csrf": CSRF, "step": "confirm", "action": "delete_campaign", "campaign_id": "120002",
+                     "reason": "Hapus kampanye lama", "actor": "akbar"})
+    assert response.status_code == 400 and "Unsupported action" in response.text
+    assert session.query(ApprovalRequest).count() == 3
+
+
+def test_deleted_campaigns_are_not_offered(session, tmp_path):
+    session.add(AdCampaign(meta_campaign_id="140001", campaign_name="Lama", status="DELETED", currency="IDR"))
+    session.commit()
+    test_client = client(backend(session, tmp_path))
+    assert 'value="140001"' not in test_client.get("/approvals/new").text
+    assert "140001" not in test_client.get("/budget").text
+
+
+def test_there_is_no_execute_route(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    response = post(test_client, "/approvals/2/execute", {"csrf": CSRF, "actor": "akbar"})
+    assert response.status_code in (404, 405)
+    sources = (Path(__file__).resolve().parents[1] / "src" / "affiliate_automation" / "ui").glob("*.py")
+    assert not any("executor" in path.read_text(encoding="utf-8") or "control.execute" in
+                   path.read_text(encoding="utf-8") for path in sources)
+
+
+@pytest.mark.parametrize("kwargs, message", [
+    ({"json": {"csrf": CSRF}}, "Form tidak dikenal."),
+    ({"content": f"csrf={CSRF}&note=".encode() + b"x" * 20000,
+      "headers": {"content-type": "application/x-www-form-urlencoded"}}, "Form terlalu besar."),
+])
+def test_unusual_form_bodies_are_refused(session, tmp_path, kwargs, message):
+    headers = {"origin": "http://testserver"} | kwargs.pop("headers", {})
+    response = client(backend(session, tmp_path)).post("/approvals/1/decide", headers=headers, **kwargs)
+    assert response.status_code == 400 and message in response.text
+
+
+def test_real_writer_refuses_non_staging_engine(session, tmp_path):
+    app_backend = Backend(settings(tmp_path), engine_obj=create_engine("sqlite://"),
+                          reader=lambda job: job(session), today=lambda: TODAY, clock=lambda: NOW)
+    response = post(client(app_backend), "/approvals/1/decide",
+                    {"csrf": CSRF, "step": "preview", "decision": "approve", "actor": "akbar"})
+    assert response.status_code == 503 and "staging" in response.text
+
+
+# -- budget and kill switch (stage 4) ------------------------------------------------------------
+
+
+def test_budget_page_shows_campaigns_and_policy(session, tmp_path):
+    page = client(backend(session, tmp_path)).get("/budget?campaign=120002").text
+    assert "Cadangan" in page and "Rp 20.000" in page
+    assert "Budget aktif akun" in page and "batas akun Rp 50.000/hari" in page and "MELEBIHI" not in page
+    assert "Kenaikan maks" in page and "24 jam" in page
+    assert '<option value="120002" selected>' in page
+
+
+def test_budget_record_preview_then_confirm(session, tmp_path):
+    test_client = client(backend(session, tmp_path))
+    values = {"csrf": CSRF, "campaign_id": "120001", "daily_budget": "45000", "actor": "akbar"}
+
+    preview = post(test_client, "/budget/record", values | {"step": "preview"})
+    assert preview.status_code == 200 and "Konfirmasi catat" in preview.text
+    session.expire_all()
+    assert session.query(AdCampaign).filter_by(meta_campaign_id="120001").one().daily_budget == Decimal("50000")
+
+    confirm = post(test_client, "/budget/record", values | {"step": "confirm"})
+    assert confirm.status_code == 303 and confirm.headers["location"] == "/budget?done=budget"
+    session.expire_all()
+    assert session.query(AdCampaign).filter_by(meta_campaign_id="120001").one().daily_budget == Decimal("45000")
+    assert (None, "campaign_budget_recorded", "akbar") in audit_events(session)
+    detail = test_client.get("/campaigns/120001").text.split("<h2>Riwayat budget tercatat</h2>")[1]
+    assert "Rp 45.000" in detail and "Rp 50.000" in detail and "akbar" in detail
+    other = test_client.get("/campaigns/120002").text.split("<h2>Riwayat budget tercatat</h2>")[1]
+    assert "Belum ada pencatatan budget." in other
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"daily_budget": "abc"}, "Budget must be a number."),
+    ({"daily_budget": "-5"}, "positive"),
+    ({"campaign_id": "999"}, "not in the database"),
+    ({"actor": "cron"}, "system actor"),
+])
+def test_budget_record_shows_errors(session, tmp_path, changes, message):
+    values = {"csrf": CSRF, "step": "confirm", "campaign_id": "120001", "daily_budget": "45000",
+              "actor": "akbar"} | changes
+    response = post(client(backend(session, tmp_path)), "/budget/record", values)
+    assert response.status_code == 400 and message in response.text
+    assert audit_events(session) == []
+
+
+def test_kill_switch_page_when_engaged_hides_the_form(session, tmp_path):
+    page = client(backend(session, tmp_path)).get("/kill-switch").text
+    assert "Kill switch sudah aktif." in page and "kill-switch release" in page
+    assert 'action="/kill-switch/engage"' not in page
+
+
+def test_engage_kill_switch(session, tmp_path):
+    release_kill_switch(tmp_path)
+    test_client = client(backend(session, tmp_path))
+    assert 'action="/kill-switch/engage"' in test_client.get("/kill-switch").text
+
+    response = post(test_client, "/kill-switch/engage", {"csrf": CSRF, "actor": "akbar", "reason": "ROAS anjlok"})
+
+    assert response.status_code == 303 and response.headers["location"] == "/kill-switch?done=kill"
+    state = json.loads((tmp_path / "kill_switch.json").read_text(encoding="utf-8"))
+    assert (state["engaged"], state["changed_by"], state["reason"]) == (True, "akbar", "ROAS anjlok")
+    assert (None, "kill_switch_engaged", "akbar") in audit_events(session)
+    assert "Kill switch AKTIF" in test_client.get("/kill-switch?done=kill").text
+
+
+@pytest.mark.parametrize("form, message", [
+    ({"actor": "akbar", "reason": "x"}, "at least 5 characters"),
+    ({"actor": "system", "reason": "ROAS anjlok"}, "system actor"),
+    ({"actor": "", "reason": "ROAS anjlok"}, "actor name is required"),
+])
+def test_engage_kill_switch_validates_first(session, tmp_path, form, message):
+    release_kill_switch(tmp_path)
+    response = post(client(backend(session, tmp_path)), "/kill-switch/engage", {"csrf": CSRF} | form)
+    assert response.status_code == 400 and message in response.text
+    assert json.loads((tmp_path / "kill_switch.json").read_text(encoding="utf-8"))["engaged"] is False
+
+
+def test_engage_kill_switch_needs_csrf(session, tmp_path):
+    release_kill_switch(tmp_path)
+    response = post(client(backend(session, tmp_path)), "/kill-switch/engage",
+                    {"actor": "akbar", "reason": "ROAS anjlok"})
+    assert response.status_code == 400
+    assert json.loads((tmp_path / "kill_switch.json").read_text(encoding="utf-8"))["engaged"] is False
+
+
+def test_engage_kill_switch_still_stops_when_audit_fails(session, tmp_path):
+    release_kill_switch(tmp_path)
+
+    def broken_writer(job, commit):
+        raise RuntimeError("database down")
+
+    app_backend = Backend(settings(tmp_path), reader=lambda job: job(session), writer=broken_writer,
+                          today=lambda: TODAY, clock=lambda: NOW)
+    test_client = client(app_backend)
+    response = post(test_client, "/kill-switch/engage", {"csrf": CSRF, "actor": "akbar", "reason": "ROAS anjlok"})
+    assert response.headers["location"] == "/kill-switch?done=kill&audit=not-recorded"
+    assert json.loads((tmp_path / "kill_switch.json").read_text(encoding="utf-8"))["engaged"] is True
+    assert "catatan audit gagal" in test_client.get(response.headers["location"]).text
+
+
+
+def test_detail_formats_counts_and_budget_warns_about_unknown_budgets(session, tmp_path):
+    other = AdCampaign(meta_campaign_id="130001", campaign_name="Tanpa budget", status="ACTIVE", currency="IDR")
+    session.add(other)
+    session.query(AdCampaign).filter_by(meta_campaign_id="120002").one().daily_budget = None
+    session.commit()
+    test_client = client(backend(session, tmp_path))
+    assert "120 klik dari 3.000 tayangan" in test_client.get("/campaigns/120001").text
+    rows = test_client.get("/budget").text.split("<tbody>")[1].split("</tbody>")[0].split("</tr>")
+    unknown = next(row for row in rows if "130001" in row)
+    paused = next(row for row in rows if "120002" in row)
+    assert "Belum dicatat" in unknown and "Belum dicatat" not in paused
+
+
+def test_decision_error_keeps_the_typed_name(session, tmp_path):
+    response = post(client(backend(session, tmp_path)), "/approvals/3/decide",
+                    {"csrf": CSRF, "step": "preview", "decision": "reject", "actor": "budi"})
+    assert response.status_code == 400 and "already closed" in response.text
+    response = post(client(backend(session, tmp_path)), "/approvals/1/decide",
+                    {"csrf": CSRF, "step": "preview", "decision": "approve", "actor": "Hermes"})
+    assert response.status_code == 400 and 'value="Hermes"' in response.text
+
+
+
+@pytest.mark.parametrize("url, form", [
+    ("/approvals/new", {"action": "set_daily_budget", "campaign_id": "120002", "new_budget": "22000",
+                        "reason": "Naikkan sedikit untuk uji"}),
+    ("/approvals/1/decide", {"decision": "approve"}),
+    ("/budget/record", {"campaign_id": "120001", "daily_budget": "45000"}),
+    ("/kill-switch/engage", {"reason": "ROAS anjlok"}),
+])
+def test_every_form_needs_csrf(session, tmp_path, url, form):
+    release_kill_switch(tmp_path)
+    response = post(client(backend(session, tmp_path)), url,
+                    form | {"step": "confirm", "actor": "akbar", "csrf": "stale"})
+    assert response.status_code == 400 and "Token form" in response.text
+    assert audit_events(session) == [] and session.query(ApprovalRequest).count() == 3
+    assert json.loads((tmp_path / "kill_switch.json").read_text(encoding="utf-8"))["engaged"] is False

@@ -133,7 +133,8 @@ def stale_spend_alerts(campaigns: list[dict], end_date: date) -> list[dict]:
     return alerts
 
 
-def _daily_spend(session: Session, start_date: date, end_date: date) -> list[dict]:
+def daily_campaign_spend(session: Session, start_date: date, end_date: date) -> list[dict]:
+    """Campaign-level spend per day (ad-level rows excluded)."""
     rows = session.execute(
         select(
             AdPerformance.report_date,
@@ -162,7 +163,8 @@ def _daily_spend(session: Session, start_date: date, end_date: date) -> list[dic
     ]
 
 
-def _campaigns(session: Session, daily_spend: list[dict]) -> list[dict]:
+def campaign_activity(session: Session, daily_spend: list[dict]) -> list[dict]:
+    """Campaigns with spend in the period, plus active campaigns without spend."""
     spend_by_campaign: dict[str, dict] = defaultdict(lambda: {"spend": _ZERO, "days": 0, "last": None})
     for row in daily_spend:
         item = spend_by_campaign[row["meta_campaign_id"]]
@@ -276,8 +278,8 @@ def build_monitoring(
         session, start_date, end_date, rules=rules,
         attribution=attribution, ads_sub_id_prefix=ads_sub_id_prefix,
     )
-    daily_spend = _daily_spend(session, start_date, end_date)
-    campaigns = _campaigns(session, daily_spend)
+    daily_spend = daily_campaign_spend(session, start_date, end_date)
+    campaigns = campaign_activity(session, daily_spend)
     commissions = _daily_commissions(session, start_date, end_date, ads_sub_id_prefix)
 
     spend_by_day: dict[date, Decimal] = defaultdict(lambda: _ZERO)

@@ -1,7 +1,7 @@
 # Rencana: UI Lokal — Approval, Budget & Efektivitas Kampanye (V1)
 
-Status: disetujui 2026-12-11. **Tahap 1 selesai** (kerangka, pengaman, halaman
-Ringkasan, launcher). Tahap 2–5 belum dikerjakan.
+Status: disetujui dan **selesai** 2026-12-11 (tahap 1–5). Belum dipakai dengan
+data kampanye nyata: staging belum punya spend Meta sampai pilot berjalan.
 
 ## Tujuan
 
@@ -228,5 +228,26 @@ Keempat usulan disetujui pemilik proyek pada 2026-12-11.
 - Penjaga juga menambah header `Content-Security-Policy`, `X-Frame-Options`,
   `Referrer-Policy: no-referrer` dan `Cache-Control: no-store`; halaman
   `/docs` dan `/openapi.json` dimatikan.
-- Tes: `tests/test_ui.py` (28 tes); mutation test pada penjaga keamanan dan
+- Tes: `tests/test_ui.py`; mutation test pada penjaga keamanan dan
   escaping.
+
+## Catatan Implementasi Tahap 2–4
+
+- Kampanye: `ui/campaigns.py` menggabungkan `build_profit_report` dengan
+  `campaign_activity`/`daily_campaign_spend` (dibuat publik di
+  `reporting/monitoring.py`). Seri harian kampanye `single_campaign` memakai
+  seri harian produknya; tidak ada perubahan pada profit engine. Grafik memakai
+  `_line_chart` dashboard dengan seri yang bisa diatur.
+- Filter periode: 7/14/30 hari sampai kemarin, atau tanggal sendiri (maks. 92
+  hari); atribusi `sub_id` atau `product`.
+- Approval: daftar, detail + jejak audit, ajukan, setujui/tolak/batalkan.
+  Validasi aksi dan keputusan ada di engine/backend; route hanya meneruskan.
+  Permintaan yang lewat tenggat ditandai kedaluwarsa saat diputuskan, sama
+  dengan CLI.
+- Budget: daftar budget tercatat, batas kebijakan, total budget aktif akun,
+  dan peringatan untuk kampanye aktif tanpa budget tercatat (approval budget
+  lain ditolak sampai dicatat).
+- Kill switch: diaktifkan dulu, baru diaudit; bila audit gagal, kill switch
+  tetap aktif dan halaman memberi tahu. Melepas tetap lewat CLI.
+- Form: hanya `application/x-www-form-urlencoded`, maks. 16 KB, token CSRF.
+  Nama aktor diingat di cookie HttpOnly `hermes_ui_actor`.

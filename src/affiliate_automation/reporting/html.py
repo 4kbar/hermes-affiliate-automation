@@ -152,12 +152,15 @@ def _nice_max(value: Decimal) -> Decimal:
     return magnitude * 10
 
 
-def _line_chart(daily: list[dict]) -> str:
-    series = [
-        ("spend", "Spend iklan", "var(--series-1)"),
-        ("commission_ads", "Komisi iklan", "var(--series-2)"),
-        ("commission_non_ads", "Komisi non-iklan", "var(--series-3)"),
-    ]
+DASHBOARD_SERIES = (
+    ("spend", "Spend iklan", "var(--series-1)"),
+    ("commission_ads", "Komisi iklan", "var(--series-2)"),
+    ("commission_non_ads", "Komisi non-iklan", "var(--series-3)"),
+)
+
+
+def _line_chart(daily: list[dict], series=DASHBOARD_SERIES) -> str:
+    """Daily Rupiah lines on one axis; ``series`` is (key, label, colour) tuples."""
     width, height = 1040, 300
     left, right, top, bottom = 56, 130, 12, 28
     plot_w, plot_h = width - left - right, height - top - bottom

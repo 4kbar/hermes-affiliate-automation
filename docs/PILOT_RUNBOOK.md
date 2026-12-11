@@ -81,6 +81,9 @@ services.ingest_cli map-campaign --campaign-id <ID kampanye> --shop-product-id <
 services.ads_control.cli record-budget --campaign-id <ID kampanye> --daily-budget 50000 --actor <nama> --commit
 ```
 
+Lewat UI lokal: halaman **Budget** → "Catat budget dari Ads Manager" →
+Pratinjau → Konfirmasi.
+
 ## 3. Definisikan pilot
 
 ```powershell
@@ -113,6 +116,10 @@ services.ads_control.cli approve --id <request id> --actor <nama> --commit
 pilot.cli preflight
 ```
 
+Lewat UI lokal: **Approval** → "+ Ajukan perubahan" (Resume kampanye) →
+Pratinjau → Konfirmasi, lalu buka permintaannya → "Pratinjau setujui" →
+Konfirmasi. `preflight` tetap lewat CLI.
+
 `preflight` harus menghasilkan **GO**. Kalau hasilnya NO-GO, kolom `detail`
 tiap pemeriksaan menjelaskan apa yang kurang. Setelah GO, **aktifkan
 kampanye secara manual di Ads Manager.** Eksekusi oleh Hermes selalu `blocked`.
@@ -141,7 +148,8 @@ Dengan budget total, satu hari di atas Rp50.000 hanya menjadi peringatan
 Peringatan "ahead of pace" muncul bila spend berjalan > 25% lebih cepat dari
 laju rata.
 
-Ringkasan yang sama bisa dilihat di browser lewat UI lokal:
+Ringkasan dan efektivitas per kampanye bisa dilihat di browser lewat UI lokal
+(halaman Ringkasan dan Kampanye):
 
 ```powershell
 .venv\Scripts\python.exe scripts\hermes_ui.py
@@ -163,6 +171,9 @@ services.ads_control.cli propose --action pause_campaign --campaign-id <ID> --re
 services.ads_control.cli approve --id <id> --actor <nama> --commit
 services.ads_control.cli execute --id <id> --actor <nama> --commit
 ```
+
+   Lewat UI lokal: halaman kampanye → "Ajukan pause" → Pratinjau → Konfirmasi,
+   lalu setujui di halaman permintaannya. UI tidak punya tombol execute.
 
 2. Hasil `execute` adalah `blocked`, dan memang begitu seharusnya. Pause
    kampanye secara manual di Ads Manager.
@@ -230,4 +241,5 @@ Syarat agar job benar-benar berjalan:
 
 - Pause kampanye langsung di Ads Manager. Jangan menunggu Hermes.
 - `services.ads_control.cli kill-switch engage --actor <nama> --reason "<alasan>" --commit`
-  memblokir semua eksekusi Hermes.
+  memblokir semua eksekusi Hermes. Di UI lokal: halaman **Kill switch** →
+  "Aktifkan kill switch sekarang". Melepasnya hanya lewat CLI.

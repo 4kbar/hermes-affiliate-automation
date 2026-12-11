@@ -1,5 +1,22 @@
 # Catatan Perubahan
 
+## 2026-12-11 — UI lokal tahap 2–5: Kampanye, Approval, Budget, Kill switch
+
+- Halaman **Kampanye**: efektivitas per kampanye (spend, CTR, CPC, pesanan,
+  komisi, ROAS dengan penanda ambang, net, rekomendasi), filter periode dan
+  atribusi, serta detail per kampanye dengan grafik harian spend vs komisi,
+  riwayat budget, dan riwayat approval. Kampanye pilot memakai ambang stop
+  pilot (bawaan 1,2).
+- Halaman **Approval**: daftar + filter status, detail + jejak audit, ajukan
+  perubahan, setujui/tolak/batalkan. Pratinjau di-rollback; konfirmasi
+  di-commit.
+- Halaman **Budget**: budget tercatat, batas kebijakan, total budget aktif
+  akun, peringatan kampanye aktif tanpa budget, dan form catat budget.
+- Halaman **Kill switch**: status dan tombol aktifkan (melepas tetap CLI).
+- `reporting/monitoring.py`: `daily_campaign_spend` dan `campaign_activity`
+  menjadi fungsi publik; `_line_chart` menerima daftar seri.
+- Tidak ada perubahan skema, tidak ada panggilan Meta, tidak ada route execute.
+
 ## 2026-12-11 — UI lokal tahap 1: Ringkasan
 
 - Modul `ui/` dan launcher `scripts/hermes_ui.py`: server FastAPI hanya di

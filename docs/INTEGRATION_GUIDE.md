@@ -349,6 +349,27 @@ Batas alert spend memakai `ADS_MAX_CAMPAIGN_DAILY_BUDGET` dan
 menerima `--attribution sub_id|product`. File di `reports/` berisi data akun:
 jangan dibagikan atau di-commit (folder diabaikan git).
 
+## UI Lokal
+
+Spesifikasi: [SPEC-local-ui-v1.md](../spec/SPEC-local-ui-v1.md).
+
+```powershell
+.venv\Scripts\python.exe scripts\hermes_ui.py            # buka browser otomatis
+.venv\Scripts\python.exe scripts\hermes_ui.py --no-browser --port 8765
+```
+
+- Server hanya di `127.0.0.1`; launcher memaksa `DB_NAME=hermes_affiliate_staging`
+  dan menolak start bila host bukan loopback.
+- URL yang dicetak berisi token acak per start; token dipindah ke cookie
+  HttpOnly lalu dihapus dari alamat. Tutup dengan Ctrl+C.
+- Halaman: Ringkasan, Kampanye (efektivitas + detail harian), Approval
+  (ajukan/setujui/tolak/batalkan), Budget (catat budget dari Ads Manager),
+  Kill switch (aktifkan). Approval dan budget selalu Pratinjau (rollback) →
+  Konfirmasi (commit).
+- Tidak ada route execute dan tidak ada panggilan Meta. Tulisan hanya ke tabel
+  approval/audit dan `ad_campaigns.daily_budget` di staging, lewat fungsi engine
+  yang sama dengan CLI.
+
 ## Controlled Live Pilot (Phase 7)
 
 Ikuti [PILOT_RUNBOOK.md](PILOT_RUNBOOK.md). Ringkasan perintah
