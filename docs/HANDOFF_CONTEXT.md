@@ -71,8 +71,10 @@ semua hal berikut dibuktikan:
   (`PILOT_FILE_PATH`). Pilot langsung dijalankan operator di Ads Manager.
   Ambang stop bawaan ROAS 1,2 (`stop_roas`), mode budget total tersedia.
 - Cron: runner `agent_tools/cron_jobs.py` dan launcher `scripts/hermes_cron_*.py`
-  siap dan teruji di staging. Scheduler Hermes (`hermes cron status`) belum
-  berjalan dan belum ada job terdaftar. Job tahap pilot (`meta-ingest`,
+  siap dan teruji di staging. Scheduler Hermes aktif sejak 2026-12-11
+  (`hermes gateway install`, login item Windows di folder Startup). Job
+  terdaftar: `hermes-weekly-report` (Senin 08:00 WIB, `--deliver telegram`,
+  `--catch-up on`); salinan launcher di `%LOCALAPPDATA%\hermes\scripts\`. Job tahap pilot (`meta-ingest`,
   `approval-expiry` menulis staging; `pilot-status`) hanya didaftarkan setelah
   pilot dimulai dan dengan izin terpisah.
 - Phase 6 — Monitoring, Dashboard & Reporting: V1 selesai (`reporting/`,
