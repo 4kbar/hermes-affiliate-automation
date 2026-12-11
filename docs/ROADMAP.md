@@ -20,6 +20,10 @@ Scheduler Hermes aktif (login item Windows) dan job `hermes-weekly-report`
 terdaftar (Senin 08:00 WIB, kirim ke bot Telegram Hermes). Pengiriman
 terverifikasi: pesan tes dan satu jalan manual laporan mingguan sampai di
 Telegram. Nilai tidak berubah: laporan harian dan job pilot belum dijadwalkan.
+UI lokal tahap 1 (`ui/`, `scripts/hermes_ui.py`, spesifikasi
+`spec/SPEC-local-ui-v1.md`): halaman Ringkasan hanya-baca di 127.0.0.1 dengan
+token akses, cek Host/Origin dan CSRF. Nilai belum berubah: aksi approval dan
+budget lewat UI menyusul di tahap 3–4.
 
 **Cara hitung:** setiap butir roadmap bernilai 1 jika selesai dan terverifikasi
 (✅), 0,5 jika kodenya ada tetapi belum tervalidasi dengan data nyata atau

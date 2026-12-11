@@ -87,7 +87,10 @@ semua hal berikut dibuktikan:
 - CLI menargetkan `hermes_affiliate_staging`, memverifikasi nama database aktif,
   dan menggunakan transaksi PostgreSQL read-only. CLI tidak menghubungi Meta.
 - Parser impor Shopee CSV/XLSX dan layanan analytics telah tersedia.
-- Catatan verifikasi terakhir: `326 passed, 3 skipped` (2026-12-11); tes
+- UI lokal (`spec/SPEC-local-ui-v1.md`): tahap 1 selesai, halaman Ringkasan
+  hanya-baca lewat `scripts/hermes_ui.py`. Tahap berikutnya: Kampanye
+  (efektivitas per kampanye), lalu Approval dan Budget.
+- Catatan verifikasi terakhir: `354 passed, 3 skipped` (2026-12-11); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 
@@ -155,6 +158,8 @@ semua hal berikut dibuktikan:
   server hanya-baca dan ringkasan profit harian (Phase 4).
 - `src/affiliate_automation/services/ads_control/`: kebijakan, siklus
   persetujuan, kill switch, executor nonaktif, dan CLI operator (Phase 5).
+- `src/affiliate_automation/ui/`: UI lokal 127.0.0.1 (FastAPI, HTML dari server);
+  launcher `scripts/hermes_ui.py`.
 - `.github/workflows/tests.yml`: CI pytest tanpa secret/database.
 - `tasks/plan.md` dan `tasks/todo.md`: rencana dan daftar tugas Phase 3.
 

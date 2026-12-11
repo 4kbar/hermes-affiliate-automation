@@ -141,6 +141,15 @@ Dengan budget total, satu hari di atas Rp50.000 hanya menjadi peringatan
 Peringatan "ahead of pace" muncul bila spend berjalan > 25% lebih cepat dari
 laju rata.
 
+Ringkasan yang sama bisa dilihat di browser lewat UI lokal:
+
+```powershell
+.venv\Scripts\python.exe scripts\hermes_ui.py
+```
+
+Launcher membuka `http://127.0.0.1:8765/?token=…` (token baru setiap start;
+tutup dengan Ctrl+C). UI hanya membaca staging dan tidak mengubah iklan.
+
 Komisi Shopee tercatat terlambat. Impor ekspor terbaru sebelum menilai beberapa
 hari terakhir. Baris "Data terakhir" di laporan menunjukkan tanggal komisi dan
 spend terbaru yang ada di staging.

@@ -1,5 +1,16 @@
 # Catatan Perubahan
 
+## 2026-12-11 — UI lokal tahap 1: Ringkasan
+
+- Modul `ui/` dan launcher `scripts/hermes_ui.py`: server FastAPI hanya di
+  127.0.0.1 (port 8765), hanya untuk `hermes_affiliate_staging`.
+- Pengaman: token akses acak per start (URL → cookie HttpOnly
+  SameSite=Strict), cek header Host dan Origin, token CSRF, header keamanan,
+  tanpa `/docs`.
+- Halaman Ringkasan (hanya-baca): KPI 7 hari, kesegaran data, status pilot
+  dan tindakan, approval terbuka, alert, banner kill switch.
+- Tidak ada aksi tulis, perubahan skema, atau panggilan ke Meta.
+
 ## 2026-12-11 — Ambang stop pilot, budget total, dan launcher cron
 
 - Definisi pilot: `stop_roas` (bawaan 1,2; 1,0–1,5), `min_spend_before_stop`
