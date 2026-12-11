@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # Shopee Sub ID prefix that marks an affiliate link used in Meta ads.
     # Commissions whose Sub ID starts with it count as ad revenue.
     ads_sub_id_prefix: str = Field(default="meta", min_length=1, max_length=50)
+    # Local, git-ignored definition of the Phase 7 live pilot.
+    pilot_file_path: str = "control/pilot.json"
 
     db_user: str = ""
     db_password: SecretStr = SecretStr("")
