@@ -18,7 +18,9 @@ ditulis tanpa awalan itu.
 - Jalankan `pilot.cli` hanya terhadap staging. Jika `DB_NAME` di `.env`
   bukan staging, set dulu `$env:DB_NAME = "hermes_affiliate_staging"` di sesi
   PowerShell.
-- Siapkan video milik sendiri atau yang lisensinya bisa kamu buktikan.
+- Siapkan video milik sendiri atau yang lisensinya bisa kamu buktikan. Simpan
+  video final yang diunggah ke Ads Manager di `creatives\pilot1\final\`. Folder `creatives/` diabaikan git
+  (file video besar); pakai path video final untuk `--creative-ref`.
 - Tentukan budget: **harian** (maks. Rp50.000/hari) atau **total** untuk
   seluruh pilot (misalnya Rp350.000 untuk 7 hari, rata-rata Rp50.000/hari).
   Untuk pilot pertama, **budget total** lebih disarankan karena batas

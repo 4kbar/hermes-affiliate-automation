@@ -556,7 +556,7 @@ Panduan langkah demi langkah yang lengkap ada di
 | --- | --- | --- |
 | 0. Pasang rem di Meta | Ads Manager: batas pengeluaran akun, lifetime budget, 2FA | Kerugian maksimum terkunci |
 | 1. Pilih produk | `pilot.cli candidates --start-date … --end-date …` | Peringkat produk menurut `break_even_cpa` |
-| 2. Buat link dan kampanye | Shopee Affiliate (Sub ID `meta_pilot1`), Ads Manager (paused) | Kampanye siap, belum jalan |
+| 2. Buat link dan kampanye | Video final di `creatives\pilot1\final\` (tidak masuk git), Shopee Affiliate (Sub ID `meta_pilot1`), Ads Manager (paused) | Kampanye siap, belum jalan |
 | 3. Daftarkan ke Hermes | `ingest_cli meta`, `map-campaign`, `record-budget` | Kampanye dikenal Hermes |
 | 4. Definisikan pilot | `pilot.cli init …` | `control/pilot.json` |
 | 5. Approval + GO/NO-GO | `propose resume_campaign`, `approve`, `pilot.cli preflight` | Harus **GO** |
@@ -745,6 +745,7 @@ operator (refactor, tes) tidak perlu memperbarui dokumen ini.
 | 2026-12-12 | Keputusan cakupan: Hermes tidak mengubah iklan; approval resmi lewat UI lokal, Telegram hanya notifikasi |
 | 2026-12-12 | MCP terdaftar di Hermes Agent; job `daily-report` dan `alerts` terjadwal |
 | 2026-12-12 | Pemecahan masalah agent: login Nous, model gratis saat saldo kosong, konteks proyek di `SOUL.md` |
+| 2026-12-12 | Folder video final pilot `creatives\pilot1\final\` (diabaikan git) |
 
 ---
 
