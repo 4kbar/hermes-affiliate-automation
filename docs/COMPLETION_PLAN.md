@@ -109,6 +109,13 @@ Rp350.000 untuk 7 hari).
 
 Ikuti [PILOT_RUNBOOK.md](PILOT_RUNBOOK.md).
 
+**Keputusan 2026-12-12:** produk pilot **Holder HP Mobil eevo AutoGrip+ EA09**
+(`shop_product_id` 23171610972; 122 pesanan organik dalam 40 hari, CPA impas
+≈ Rp9.483). Pemilik proyek punya barangnya dan merekam video sendiri
+(`--creative-source own`), disunting dengan affiliate-video-factory. Belum
+ditentukan: tanggal mulai, mode budget, dan izin job pilot (ingest Meta dan
+kedaluwarsa approval menulis ke staging).
+
 **2a. Persiapan sampai GO (+3 → 58,5 / 85%)**
 
 1. Pasang rem di Meta (batas pengeluaran akun, lifetime budget, 2FA).
