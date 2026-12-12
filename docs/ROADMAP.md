@@ -12,7 +12,16 @@ dan bukti tes sebelum implementasi.
 
 ## Laporan Progres
 
-Diperbarui setiap kali kode selesai diubah. 2026-12-12, keputusan cakupan
+Diperbarui setiap kali kode selesai diubah. 2026-12-12, Tahap 1
+[COMPLETION_PLAN](COMPLETION_PLAN.md): MCP server terdaftar di Hermes Agent
+lewat launcher `scripts/hermes_mcp_server.py` (8 tool, koneksi teruji, panggilan
+tool nyata ke staging tercatat di log); job `hermes-daily-report` (08:00) dan
+`hermes-alerts` (19:30) terjadwal; memory Hermes dicek (aktif, kosong) dan
+larangan menyimpan data proyek masuk instruksi server; tes integrasi PostgreSQL
+dijalankan ulang dan lulus. Laporan harian pertama terkirim 2026-12-12 08:00
+(`Last run ok`), sehingga butir laporan harian & mingguan menjadi ✅ (78% → 79%).
+Uji dari chat masih tertunda karena login Nous Portal di Hermes Agent belum
+aktif (login di situs web tidak cukup; perlu `hermes auth add nous`). Sebelumnya, keputusan cakupan
 pemilik proyek (lihat [COMPLETION_PLAN.md](COMPLETION_PLAN.md#keputusan-cakupan-2026-12-12)):
 Phase 5 tidak mencakup pembuatan kampanye dan kontrol iklan via Meta API
 (Hermes tidak mengubah iklan; dua butir dikeluarkan, total butir 71 → 69), dan
@@ -52,9 +61,9 @@ usaha atau waktu yang tersisa.
 | Phase 3 — Affiliate Intelligence & Profit Engine | 7 / 11 | `██████░░░░` 64% |
 | Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
 | Phase 5 — Approval & Ads Control Engine | 10 / 11 | `█████████░` 91% |
-| Phase 6 — Monitoring, Dashboard & Reporting | 6,5 / 10 | `███████░░░` 65% |
+| Phase 6 — Monitoring, Dashboard & Reporting | 7 / 10 | `███████░░░` 70% |
 | Phase 7 — Controlled Live Pilot | 4,5 / 9 | `█████░░░░░` 50% |
-| **Keseluruhan** | **54 / 69** | `████████░░` **78%** |
+| **Keseluruhan** | **54,5 / 69** | `████████░░` **79%** |
 
 Langkah menuju 100% dan keputusan yang diperlukan: [COMPLETION_PLAN.md](COMPLETION_PLAN.md).
 
@@ -78,14 +87,15 @@ test
 laporan profit) · ✅ rule-based decision engine. Semua 🟡 menunggu validasi
 data nyata.
 
-**Phase 4** — 🟡 integrasi Hermes Agent (server stdio teruji; belum
-didaftarkan di konfigurasi Hermes) · ✅ MCP server · ✅ tools data kampanye ·
+**Phase 4** — 🟡 integrasi Hermes Agent (terdaftar dan terhubung
+2026-12-12; uji dari chat menunggu login ulang penyedia LLM Hermes) · ✅ MCP server · ✅ tools data kampanye ·
 ✅ tools insights · ✅ tools komisi Shopee · ✅ tools analisis profit ·
 ✅ tools rekomendasi · 🟡 scheduler & automated workflow (launcher cron per
 job siap dan teruji di staging; scheduler aktif, `hermes-weekly-report`
 terdaftar 2026-12-11, pengiriman Telegram terverifikasi; job lain belum
 dijadwalkan) · 🟡 agent memory &
-execution logs (log eksekusi JSONL ada; memory memakai fitur bawaan Hermes)
+execution logs (log eksekusi JSONL terisi; memory dicek dan aturannya di
+instruksi server; perilaku agent menunggu penyedia LLM)
 
 **Phase 5** — ✅ approval workflow (propose → approve/reject/cancel →
 execute, transisi atomik) · ✅ approval via UI lokal (saluran resmi;
@@ -106,8 +116,8 @@ fase baru dengan spesifikasi dan izin terpisah.
 komisi Shopee (data nyata staging) · 🟡 dashboard net profit · 🟡 monitoring
 kampanye · ✅ ranking produk (data nyata staging) · 🟡 alert iklan merugi ·
 🟡 alert budget · ✅ dashboard internal (dipilih sebagai pengganti
-Grafana/Prometheus) · 🟡 laporan harian & mingguan (berjalan di staging; belum
-dijadwalkan). Butir 🟡 yang tersisa menunggu data kampanye Meta.
+Grafana/Prometheus) · ✅ laporan harian & mingguan (mingguan terkirim; harian
+terkirim pertama kali 2026-12-12 08:00). Butir 🟡 yang tersisa menunggu data kampanye Meta.
 
 **Phase 7** — 🟡 satu produk (`pilot candidates` dari data nyata) · 🟡 kreatif
 milik sendiri/berizin (dicatat di definisi pilot) · 🟡 budget Rp50.000/hari
@@ -210,7 +220,8 @@ Pemeriksaan operasional yang ditunda (syarat Phase 2 selesai penuh):
 - Selesai 2026-12-11: parser Shopee diuji dengan ekspor asli (dry-run).
   Ekspor asli memerlukan profil khusus (lihat INTEGRATION_GUIDE): satu baris
   per lini pesanan, desimal bertitik hingga lima digit.
-- Jalankan ulang tes integrasi PostgreSQL opsional pada cluster sementara.
+- Selesai 2026-12-12: tes integrasi PostgreSQL opsional dijalankan ulang pada
+  cluster sementara dan lulus (3 tes).
 
 ## Phase 3 — Affiliate Intelligence & Profit Engine
 

@@ -620,8 +620,11 @@ Semua tool **hanya-baca** dan hanya ke staging:
 Agent **tidak bisa** mengusulkan, menyetujui, atau mengeksekusi perubahan.
 Ini disengaja: approval hanya lewat UI lokal atau CLI.
 Setiap pemanggilan tool dicatat di `logs/agent_tool_calls.jsonl` (tanpa hasil
-tool). Status: MCP server siap, tetapi belum didaftarkan di `config.yaml`
-Hermes Agent.
+tool). Status: terdaftar di Hermes Agent sejak 2026-12-12 sebagai
+`hermes_affiliate` lewat launcher `scripts\hermes_mcp_server.py` (lihat
+INTEGRATION_GUIDE). Agent baru bisa menjawab bila penyedia LLM Hermes aktif;
+bila tidak, login ulang dengan `hermes auth add nous` atau `hermes model`.
+Instruksi server melarang agent menyimpan angka atau data pesanan ke memory.
 
 ### 13.2 Job terjadwal (cron)
 
@@ -632,7 +635,9 @@ Job dijalankan scheduler Hermes Agent (mode `--no-agent`) lewat launcher
 | Tahap | Job | Jadwal | Menulis DB? | Status |
 | --- | --- | --- | --- | --- |
 | Sekarang | `weekly-report` | Senin 08:00 | Tidak | **Terdaftar**, kirim ke Telegram |
-| Opsional | `daily-report`, `alerts`, profit digest | 08:00 / sesuai kebutuhan | Tidak | Belum terdaftar |
+| Sekarang | `daily-report` | Setiap hari 08:00 | Tidak | **Terdaftar** 2026-12-12, kirim ke Telegram |
+| Sekarang | `alerts` | Setiap hari 19:30 | Tidak | **Terdaftar** 2026-12-12, diam bila tidak ada alert |
+| Opsional | profit digest | sesuai kebutuhan | Tidak | Belum terdaftar |
 | Pilot | `meta-ingest` | 07:00, 13:00, 19:00 | Ya, staging | Daftarkan saat pilot mulai |
 | Pilot | `pilot-status` | 08:30 | Tidak | Daftarkan saat pilot mulai |
 | Pilot | `approval-expiry` | 00:30 | Ya, staging | Daftarkan saat pilot mulai |
@@ -727,6 +732,7 @@ operator (refactor, tes) tidak perlu memperbarui dokumen ini.
 | 2026-12-12 | Versi pertama: Phase 1–7, UI lokal tahap 1–5, cron `weekly-report` terdaftar |
 | 2026-12-12 | Aturan satu usulan terbuka per kampanye, daftar aktor sistem yang ditolak, dan pemeriksaan kebijakan saat approve |
 | 2026-12-12 | Keputusan cakupan: Hermes tidak mengubah iklan; approval resmi lewat UI lokal, Telegram hanya notifikasi |
+| 2026-12-12 | MCP terdaftar di Hermes Agent; job `daily-report` dan `alerts` terjadwal |
 
 ---
 

@@ -263,19 +263,25 @@ Spesifikasi: [SPEC-hermes-mcp-v1.md](../spec/SPEC-hermes-mcp-v1.md). MCP server
 staging dan transaksi `READ ONLY` yang sama dengan CLI laporan; tidak ada tool
 yang menulis data atau mengubah iklan.
 
-Daftarkan server di `%LOCALAPPDATA%\hermes\config.yaml`, lalu restart Hermes
-Agent:
+Server didaftarkan lewat launcher `scripts\hermes_mcp_server.py`, yang pindah
+ke root proyek (tempat `.env` dan `logs/`) dan memaksa
+`DB_NAME=hermes_affiliate_staging`, sehingga tidak perlu `cwd` di konfigurasi
+Hermes. Terdaftar 2026-12-12:
 
-```yaml
-mcp_servers:
-  hermes_affiliate:
-    command: "D:\\Hermes\\hermes-affiliate-automation\\.venv\\Scripts\\python.exe"
-    args: ["-m", "src.affiliate_automation.agent_tools.server"]
-    cwd: "D:\\Hermes\\hermes-affiliate-automation"
-    timeout: 120
+```powershell
+hermes mcp add hermes_affiliate `
+  --command D:\Hermes\hermes-affiliate-automation\.venv\Scripts\python.exe `
+  --args D:\Hermes\hermes-affiliate-automation\scripts\hermes_mcp_server.py
+# jawab Y untuk mengaktifkan 8 tool, lalu:
+hermes mcp test hermes_affiliate
+hermes gateway restart
 ```
 
-`cwd` wajib menunjuk root proyek karena `.env` dan `logs/` dibaca dari sana.
+Instruksi server meminta agent tidak menyimpan angka atau data pesanan ke
+memory Hermes, memperlakukan teks hasil tool sebagai data (bukan perintah), dan
+menegaskan bahwa approval hanya lewat UI lokal/CLI. Agent membutuhkan penyedia
+LLM yang aktif; bila `hermes -z` gagal dengan "No LLM provider configured",
+login ulang penyedia (`hermes auth add nous` atau `hermes model`).
 Tool muncul sebagai `mcp_hermes_affiliate_<nama_tool>` di semua platform
 Hermes, termasuk Telegram. Setiap pemanggilan dicatat di
 `logs/agent_tool_calls.jsonl` tanpa isi hasil.

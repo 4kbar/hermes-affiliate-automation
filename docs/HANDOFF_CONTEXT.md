@@ -53,9 +53,13 @@ semua hal berikut dibuktikan:
   Menunggu validasi data nyata; lihat `spec/SPEC-profit-engine-v1.md`.
 - Phase 4 — Hermes Agent & MCP: MCP server stdio hanya-baca (8 tool termasuk
   `monitoring_alerts` dan
-  `list_approvals`) dan ringkasan profit harian untuk cron Hermes. Belum
-  didaftarkan di `config.yaml` Hermes dan cron belum dijadwalkan; keduanya
-  menunggu izin pengguna. Lihat `spec/SPEC-hermes-mcp-v1.md`.
+  `list_approvals`) dan ringkasan profit harian untuk cron Hermes. Terdaftar
+  di Hermes Agent 2026-12-12 (`hermes_affiliate`, launcher
+  `scripts/hermes_mcp_server.py`; backup config di
+  `%LOCALAPPDATA%\hermes\backups\config.yaml.pre-mcp-hermes-affiliate-20261212`).
+  Uji dari chat tertunda: login Nous Portal di Hermes kedaluwarsa
+  (`anon_challenge_required`), perlu login ulang pengguna. Lihat
+  `spec/SPEC-hermes-mcp-v1.md`.
 - Phase 5 — Approval & Ads Control Engine: V1 selesai tanpa penulisan ke Meta
   (`services/ads_control/`). Eksekusi yang disetujui selalu berakhir `blocked`
   selama `ENABLE_META_WRITE=false`. Kill switch fail-closed di
@@ -73,8 +77,10 @@ semua hal berikut dibuktikan:
 - Cron: runner `agent_tools/cron_jobs.py` dan launcher `scripts/hermes_cron_*.py`
   siap dan teruji di staging. Scheduler Hermes aktif sejak 2026-12-11
   (`hermes gateway install`, login item Windows di folder Startup). Job
-  terdaftar: `hermes-weekly-report` (Senin 08:00 WIB, `--deliver telegram`,
-  `--catch-up on`); salinan launcher di `%LOCALAPPDATA%\hermes\scripts\`.
+  terdaftar: `hermes-weekly-report` (Senin 08:00 WIB), `hermes-daily-report`
+  (setiap hari 08:00) dan `hermes-alerts` (setiap hari 19:30), semuanya
+  `--deliver telegram --catch-up on`; salinan launcher di
+  `%LOCALAPPDATA%\hermes\scripts\`.
   Bot Telegram Hermes dipasang pengguna lewat `hermes gateway setup` (token
   disimpan Hermes, bukan di repo; akses dibatasi ke ID pengguna). Pesan tes
   dan satu jalan manual laporan mingguan terkirim 2026-12-11. Job tahap pilot (`meta-ingest`,
@@ -90,7 +96,7 @@ semua hal berikut dibuktikan:
 - UI lokal (`spec/SPEC-local-ui-v1.md`): selesai (Ringkasan, Kampanye,
   Approval, Budget, Kill switch) lewat `scripts/hermes_ui.py`. Halaman
   Kampanye menunggu data spend Meta dari pilot.
-- Catatan verifikasi terakhir: `409 passed, 3 skipped` (2026-12-12); tes
+- Catatan verifikasi terakhir: `411 passed, 3 skipped` (2026-12-12); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 

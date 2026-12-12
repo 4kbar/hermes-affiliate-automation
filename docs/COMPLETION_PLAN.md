@@ -1,7 +1,7 @@
 # Rencana Penyelesaian Roadmap sampai 100%
 
 Disusun 2026-12-12 dari rincian butir di [ROADMAP.md](ROADMAP.md). Saat ini
-**54 / 69 (78%)**, kurang **15 poin**. Perbarui dokumen ini setiap kali satu
+**54,5 / 69 (79%)**, kurang **14,5 poin**. Perbarui dokumen ini setiap kali satu
 langkah selesai; hapus bila roadmap sudah 100%.
 
 ## Keputusan cakupan (2026-12-12)
@@ -78,7 +78,24 @@ buka PR `feature/phase3-analytics-report-cli` → `development`, lalu pasang
 required status checks. Tentukan tanggal mulai, produk, dan budget pilot (mis.
 Rp350.000 untuk 7 hari).
 
-### Tahap 1 — Konfigurasi tanpa data (±1 hari kerja, +1,5 → 55,5 / 80%)
+### Tahap 1 — Konfigurasi tanpa data (+1,5 → 55,5 / 80%)
+
+**Status 2026-12-12: langkah teknis selesai, +0,5 diberikan, +1 tertunda.**
+
+- ✅ MCP terdaftar (`hermes mcp add` + launcher `scripts/hermes_mcp_server.py`),
+  `hermes mcp test` lulus, gateway di-restart, panggilan tool nyata ke staging
+  tercatat di log.
+- ✅ `hermes-daily-report` (08:00) dan `hermes-alerts` (19:30) terjadwal.
+- ✅ Memory Hermes dicek; aturan "tanpa data proyek" masuk instruksi server dan
+  spec MCP.
+- ✅ Tes integrasi PostgreSQL dijalankan ulang di cluster sementara: lulus.
+- ⏳ **Penahan:** login Nous Portal di Hermes Agent kedaluwarsa
+  (`anon_challenge_required`; login di situs web Nous Portal saja tidak
+  memulihkannya, dicek 2026-12-12 21:28), sehingga agent tidak bisa memanggil LLM dari
+  terminal maupun Telegram. Pengguna perlu login ulang (`hermes auth add nous`
+  atau `hermes model`), lalu tanya bot Telegram, mis. "ada approval pending?".
+  Setelah itu butir integrasi dan memory menjadi ✅ (+1).
+- ✅ Laporan harian terkirim pertama kali 2026-12-12 08:00 (`Last run ok`): +0,5.
 
 | Langkah | Butir | Poin |
 | --- | --- | --- |
@@ -141,7 +158,7 @@ scale-up.
 
 | Titik | Nilai | Progres |
 | --- | --- | --- |
-| Sekarang | 54 / 69 | 78% |
+| Sekarang | 54,5 / 69 | 79% |
 | Tahap 1 selesai | 55,5 / 69 | 80% |
 | Pilot GO (2a) | 58,5 / 69 | 85% |
 | Pilot ≥ 7 hari + rekonsiliasi + uji pause & budget (2b) | 67,5 / 69 | 98% |

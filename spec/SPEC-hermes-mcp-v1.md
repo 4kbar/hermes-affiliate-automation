@@ -1,7 +1,7 @@
 # Spesifikasi: Integrasi Hermes Agent & MCP — Phase 4 V1
 
-Status: implementasi selesai; menunggu pendaftaran di konfigurasi Hermes Agent
-dan peninjauan.
+Status: implementasi selesai; terdaftar di Hermes Agent 2026-12-12 lewat launcher
+`scripts/hermes_mcp_server.py`; menunggu peninjauan dan uji dari chat (penyedia LLM Hermes).
 
 ## Tujuan
 
@@ -38,6 +38,13 @@ menjawab pertanyaan performa, komisi, profit, dan rekomendasi dari chat
 
 Hermes mendaftarkan tool sebagai `mcp_hermes_affiliate_<nama_tool>`. Periode
 dibatasi 366 hari.
+
+## Memory
+
+Memory Hermes Agent aktif (fitur bawaan, batas ±2.200 karakter) dan kosong saat
+diperiksa 2026-12-12. Aturan: angka, data produk, dan data pesanan tidak
+disimpan ke memory karena berubah setiap hari; agent memanggil tool lagi.
+Aturan ini dikirim ke agent lewat instruksi server (`INSTRUCTIONS`) dan diuji.
 
 ## Log Eksekusi
 
