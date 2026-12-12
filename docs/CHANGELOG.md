@@ -11,6 +11,11 @@
   terjadwal, kirim ke Telegram.
 - Tes integrasi PostgreSQL dijalankan ulang di cluster sementara (lulus).
   Seluruh suite: 411 lulus, 3 dilewati.
+- Agent terverifikasi: setelah login ulang Nous Portal dan pindah ke model
+  gratis `upstage/solar-mini-4-5:free`, agent menjawab "ada approval
+  pending?" lewat `list_approvals` setelah paragraf konteks proyek ditambahkan
+  ke `SOUL.md` Hermes; memory tetap kosong. Tahap 1 selesai,
+  progres 80%.
 
 ## 2026-12-12 — Panduan pengguna
 

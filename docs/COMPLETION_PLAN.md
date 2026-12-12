@@ -1,7 +1,7 @@
 # Rencana Penyelesaian Roadmap sampai 100%
 
 Disusun 2026-12-12 dari rincian butir di [ROADMAP.md](ROADMAP.md). Saat ini
-**54,5 / 69 (79%)**, kurang **14,5 poin**. Perbarui dokumen ini setiap kali satu
+**55,5 / 69 (80%)**, kurang **13,5 poin**. Perbarui dokumen ini setiap kali satu
 langkah selesai; hapus bila roadmap sudah 100%.
 
 ## Keputusan cakupan (2026-12-12)
@@ -80,7 +80,7 @@ Rp350.000 untuk 7 hari).
 
 ### Tahap 1 — Konfigurasi tanpa data (+1,5 → 55,5 / 80%)
 
-**Status 2026-12-12: langkah teknis selesai, +0,5 diberikan, +1 tertunda.**
+**Status 2026-12-12: selesai (+1,5).**
 
 - ✅ MCP terdaftar (`hermes mcp add` + launcher `scripts/hermes_mcp_server.py`),
   `hermes mcp test` lulus, gateway di-restart, panggilan tool nyata ke staging
@@ -89,12 +89,13 @@ Rp350.000 untuk 7 hari).
 - ✅ Memory Hermes dicek; aturan "tanpa data proyek" masuk instruksi server dan
   spec MCP.
 - ✅ Tes integrasi PostgreSQL dijalankan ulang di cluster sementara: lulus.
-- ⏳ **Penahan:** login Nous Portal di Hermes Agent kedaluwarsa
-  (`anon_challenge_required`; login di situs web Nous Portal saja tidak
-  memulihkannya, dicek 2026-12-12 21:28), sehingga agent tidak bisa memanggil LLM dari
-  terminal maupun Telegram. Pengguna perlu login ulang (`hermes auth add nous`
-  atau `hermes model`), lalu tanya bot Telegram, mis. "ada approval pending?".
-  Setelah itu butir integrasi dan memory menjadi ✅ (+1).
+- ✅ Integrasi agent dan memory (+1): login ulang Nous Portal (`hermes auth add
+  nous`), model diganti ke gratis `upstage/solar-mini-4-5:free` karena saldo $0
+  menolak model berbayar. Agent menjawab "ada approval pending?" lewat tool
+  `list_approvals` (tercatat di log), folder memory Hermes tetap kosong.
+  Model kecil itu awalnya membaca "ada" sebagai nama orang; diperbaiki dengan
+  paragraf konteks proyek di `%LOCALAPPDATA%\hermes\SOUL.md` (backup
+  `backups\SOUL.md.pre-affiliate-context-20261212`).
 - ✅ Laporan harian terkirim pertama kali 2026-12-12 08:00 (`Last run ok`): +0,5.
 
 | Langkah | Butir | Poin |
@@ -158,8 +159,7 @@ scale-up.
 
 | Titik | Nilai | Progres |
 | --- | --- | --- |
-| Sekarang | 54,5 / 69 | 79% |
-| Tahap 1 selesai | 55,5 / 69 | 80% |
+| Sekarang (Tahap 1 selesai) | 55,5 / 69 | 80% |
 | Pilot GO (2a) | 58,5 / 69 | 85% |
 | Pilot ≥ 7 hari + rekonsiliasi + uji pause & budget (2b) | 67,5 / 69 | 98% |
 | Evaluasi + validasi komisi (3) | 69 / 69 | **100%** |

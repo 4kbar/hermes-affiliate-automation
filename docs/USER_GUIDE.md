@@ -622,8 +622,19 @@ Ini disengaja: approval hanya lewat UI lokal atau CLI.
 Setiap pemanggilan tool dicatat di `logs/agent_tool_calls.jsonl` (tanpa hasil
 tool). Status: terdaftar di Hermes Agent sejak 2026-12-12 sebagai
 `hermes_affiliate` lewat launcher `scripts\hermes_mcp_server.py` (lihat
-INTEGRATION_GUIDE). Agent baru bisa menjawab bila penyedia LLM Hermes aktif;
-bila tidak, login ulang dengan `hermes auth add nous` atau `hermes model`.
+INTEGRATION_GUIDE). Agent baru bisa menjawab bila penyedia LLM Hermes aktif:
+
+- "No LLM provider configured": login Hermes ke Nous Portal kedaluwarsa.
+  Jalankan `hermes auth add nous`. Login di situs web Nous saja tidak cukup.
+- "Billing or credits exhausted" / "requires available credits": model yang
+  dipilih berbayar dan saldo Nous kosong. Jalankan `hermes model` dan pilih
+  model gratis (berakhiran `:free`) yang mendukung tool calling, atau isi kredit.
+  Sejak 2026-12-12 dipakai `upstage/solar-mini-4-5:free`.
+- Bot bertanya balik ("Which Ada is this?") alih-alih memanggil tool: model
+  tidak paham konteks. `%LOCALAPPDATA%\hermes\SOUL.md` berisi paragraf konteks
+  proyek ("ada" = apakah ada, approval = antrean approval proyek); pastikan
+  paragraf itu masih ada, lalu `hermes gateway restart`.
+
 Instruksi server melarang agent menyimpan angka atau data pesanan ke memory.
 
 ### 13.2 Job terjadwal (cron)
@@ -733,6 +744,7 @@ operator (refactor, tes) tidak perlu memperbarui dokumen ini.
 | 2026-12-12 | Aturan satu usulan terbuka per kampanye, daftar aktor sistem yang ditolak, dan pemeriksaan kebijakan saat approve |
 | 2026-12-12 | Keputusan cakupan: Hermes tidak mengubah iklan; approval resmi lewat UI lokal, Telegram hanya notifikasi |
 | 2026-12-12 | MCP terdaftar di Hermes Agent; job `daily-report` dan `alerts` terjadwal |
+| 2026-12-12 | Pemecahan masalah agent: login Nous, model gratis saat saldo kosong, konteks proyek di `SOUL.md` |
 
 ---
 

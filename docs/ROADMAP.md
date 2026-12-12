@@ -20,8 +20,10 @@ tool nyata ke staging tercatat di log); job `hermes-daily-report` (08:00) dan
 larangan menyimpan data proyek masuk instruksi server; tes integrasi PostgreSQL
 dijalankan ulang dan lulus. Laporan harian pertama terkirim 2026-12-12 08:00
 (`Last run ok`), sehingga butir laporan harian & mingguan menjadi ✅ (78% → 79%).
-Uji dari chat masih tertunda karena login Nous Portal di Hermes Agent belum
-aktif (login di situs web tidak cukup; perlu `hermes auth add nous`). Sebelumnya, keputusan cakupan
+Setelah login ulang Nous Portal dan pindah ke model gratis
+(`upstage/solar-mini-4-5:free`; saldo Nous $0, model berbayar ditolak), agent
+menjawab "ada approval pending?" lewat tool `list_approvals` (setelah konteks
+proyek ditambahkan ke `SOUL.md` Hermes) dan folder memory tetap kosong: butir integrasi dan memory menjadi ✅ (79% → 80%). Tahap 1 selesai. Sebelumnya, keputusan cakupan
 pemilik proyek (lihat [COMPLETION_PLAN.md](COMPLETION_PLAN.md#keputusan-cakupan-2026-12-12)):
 Phase 5 tidak mencakup pembuatan kampanye dan kontrol iklan via Meta API
 (Hermes tidak mengubah iklan; dua butir dikeluarkan, total butir 71 → 69), dan
@@ -59,11 +61,11 @@ usaha atau waktu yang tersisa.
 | Phase 1 — Application Foundation | 9 / 9 | `██████████` 100% |
 | Phase 2 — Database Readiness & Integrations | 9,5 / 10 | `██████████` 95% |
 | Phase 3 — Affiliate Intelligence & Profit Engine | 7 / 11 | `██████░░░░` 64% |
-| Phase 4 — Hermes Agent & MCP Integration | 7,5 / 9 | `████████░░` 83% |
+| Phase 4 — Hermes Agent & MCP Integration | 8,5 / 9 | `█████████░` 94% |
 | Phase 5 — Approval & Ads Control Engine | 10 / 11 | `█████████░` 91% |
 | Phase 6 — Monitoring, Dashboard & Reporting | 7 / 10 | `███████░░░` 70% |
 | Phase 7 — Controlled Live Pilot | 4,5 / 9 | `█████░░░░░` 50% |
-| **Keseluruhan** | **54,5 / 69** | `████████░░` **79%** |
+| **Keseluruhan** | **55,5 / 69** | `████████░░` **80%** |
 
 Langkah menuju 100% dan keputusan yang diperlukan: [COMPLETION_PLAN.md](COMPLETION_PLAN.md).
 
@@ -87,15 +89,17 @@ test
 laporan profit) · ✅ rule-based decision engine. Semua 🟡 menunggu validasi
 data nyata.
 
-**Phase 4** — 🟡 integrasi Hermes Agent (terdaftar dan terhubung
-2026-12-12; uji dari chat menunggu login ulang penyedia LLM Hermes) · ✅ MCP server · ✅ tools data kampanye ·
+**Phase 4** — ✅ integrasi Hermes Agent (terdaftar dan terhubung
+2026-12-12; pertanyaan apa adanya "ada approval pending?" dan pertanyaan komisi dijawab
+lewat tool dengan model gratis Nous Portal, 2026-12-12; konteks proyek ditambahkan ke `%LOCALAPPDATA%\hermes\SOUL.md` karena model kecil
+sempat membaca "ada" sebagai nama orang) · ✅ MCP server · ✅ tools data kampanye ·
 ✅ tools insights · ✅ tools komisi Shopee · ✅ tools analisis profit ·
 ✅ tools rekomendasi · 🟡 scheduler & automated workflow (launcher cron per
 job siap dan teruji di staging; scheduler aktif, `hermes-weekly-report`
 terdaftar 2026-12-11, pengiriman Telegram terverifikasi; job lain belum
-dijadwalkan) · 🟡 agent memory &
-execution logs (log eksekusi JSONL terisi; memory dicek dan aturannya di
-instruksi server; perilaku agent menunggu penyedia LLM)
+dijadwalkan) · ✅ agent memory &
+execution logs (log eksekusi JSONL terisi; aturan memory di instruksi server;
+setelah uji agent folder memory Hermes tetap kosong)
 
 **Phase 5** — ✅ approval workflow (propose → approve/reject/cancel →
 execute, transisi atomik) · ✅ approval via UI lokal (saluran resmi;

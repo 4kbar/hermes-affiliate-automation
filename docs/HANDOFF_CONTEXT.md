@@ -57,8 +57,10 @@ semua hal berikut dibuktikan:
   di Hermes Agent 2026-12-12 (`hermes_affiliate`, launcher
   `scripts/hermes_mcp_server.py`; backup config di
   `%LOCALAPPDATA%\hermes\backups\config.yaml.pre-mcp-hermes-affiliate-20261212`).
-  Uji dari chat tertunda: login Nous Portal di Hermes kedaluwarsa
-  (`anon_challenge_required`), perlu login ulang pengguna. Lihat
+  Agent terverifikasi menjawab lewat tool (`list_approvals`) dengan model gratis
+  `upstage/solar-mini-4-5:free`; saldo Nous Portal $0, jadi model berbayar
+  ditolak. Konteks proyek ditambahkan ke `%LOCALAPPDATA%\hermes\SOUL.md`
+  agar model kecil memahami pertanyaan berbahasa Indonesia. Lihat
   `spec/SPEC-hermes-mcp-v1.md`.
 - Phase 5 — Approval & Ads Control Engine: V1 selesai tanpa penulisan ke Meta
   (`services/ads_control/`). Eksekusi yang disetujui selalu berakhir `blocked`
