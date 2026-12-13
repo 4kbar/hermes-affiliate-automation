@@ -24,7 +24,7 @@ File lokal `control/pilot.json` (diabaikan git; path `PILOT_FILE_PATH`),
 dibuat dengan `pilot init`:
 
 - `shop_product_id`, `meta_campaign_id`, `sub_id` (wajib diawali
-  `ADS_SUB_ID_PREFIX`, mis. `meta_pilot1`), `daily_budget` (default dan batas
+  `ADS_SUB_ID_PREFIX`, mis. `metapilot1`), `daily_budget` (default dan batas
   atas `ADS_MAX_CAMPAIGN_DAILY_BUDGET`, minimal `ADS_MIN_DAILY_BUDGET`),
   `start_date`, `planned_days` (7–30).
 - `creative`: `source` (`own` atau `licensed`) dan `reference` (lokasi file

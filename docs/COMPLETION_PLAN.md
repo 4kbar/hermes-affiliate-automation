@@ -38,7 +38,7 @@ benar, bukan bahwa produknya untung.
 | --- | --- | --- | --- |
 | 2 | Ingestion Meta | B | `ingest_cli meta --commit` menyimpan kampanye pilot dan spend harian; ingest ulang tidak menggandakan baris |
 | 3 | Kampanye ↔ produk | B | Kampanye pilot dipetakan, laporan profit menampilkannya `single_campaign` |
-| 3 | Biaya ↔ komisi | B | Komisi bertag `meta_pilot1` masuk kanal `ads` dan terhubung ke spend kampanye |
+| 3 | Biaya ↔ komisi | B | Komisi bertag `metapilot1` masuk kanal `ads` dan terhubung ke spend kampanye |
 | 3 | Net profit | B | Angka laporan cocok dengan hitungan manual dari Ads Manager + ekspor Shopee |
 | 3 | ROAS / CPC / CPM / CTR | B | Idem; CTR/CPC/CPM cocok dengan Ads Manager |
 | 3 | Break-even | B | Break-even CPC/CPA cocok dengan hitungan manual |
@@ -120,7 +120,7 @@ kedaluwarsa approval menulis ke staging).
 
 1. Pasang rem di Meta (batas pengeluaran akun, lifetime budget, 2FA).
 2. `pilot.cli candidates` → pilih produk.
-3. Buat link Shopee dengan Sub ID `meta_pilot1`; buat kampanye paused di Ads Manager.
+3. Buat link Shopee dengan Sub ID `metapilot1`; buat kampanye paused di Ads Manager.
 4. `ingest_cli meta --commit`, `map-campaign`, `record-budget`.
 5. `pilot.cli init` (sarankan budget total, mis. Rp350.000 / 7 hari).
 6. Ajukan `resume_campaign` dan setujui di UI → `pilot.cli preflight` = **GO**.

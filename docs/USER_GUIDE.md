@@ -5,7 +5,7 @@ mengimpor data, membaca laporan, menyetujui perubahan iklan, dan menjalankan
 pilot iklan. Isinya mencakup apa yang dikerjakan Hermes, alur prosesnya, cara
 kerja tiap fitur, dan perintah yang dipakai.
 
-> **Versi dokumen:** 2026-12-12 — sesuai kode di branch
+> **Versi dokumen:** 2026-12-13 — sesuai kode di branch
 > `feature/phase3-analytics-report-cli` (UI lokal tahap 1–5 selesai).
 > Dokumen ini wajib diperbarui setiap ada perubahan fitur. Lihat
 > [Pemeliharaan dokumen](#16-pemeliharaan-dokumen-ini).
@@ -323,7 +323,8 @@ Mode atribusi (`--attribution`):
   karena ikut menghitung penjualan organik.
 
 > **Penting:** link afiliasi yang dipasang di iklan Meta **wajib** memakai
-> Sub ID berawalan `meta` (misalnya `meta_pilot1`). Tanpa itu, mode bawaan
+> Sub ID berawalan `meta` (misalnya `metapilot1`; Shopee hanya menerima huruf
+> dan angka, jadi tanpa `_` atau `-`). Tanpa itu, mode bawaan
 > melaporkan revenue iklan nol.
 
 ### 8.3 Metrik
@@ -556,7 +557,7 @@ Panduan langkah demi langkah yang lengkap ada di
 | --- | --- | --- |
 | 0. Pasang rem di Meta | Ads Manager: batas pengeluaran akun, lifetime budget, 2FA | Kerugian maksimum terkunci |
 | 1. Pilih produk | `pilot.cli candidates --start-date … --end-date …` | Peringkat produk menurut `break_even_cpa` |
-| 2. Buat link dan kampanye | Video final di `creatives\pilot1\final\` (tidak masuk git), Shopee Affiliate (Sub ID `meta_pilot1`), Ads Manager (paused) | Kampanye siap, belum jalan |
+| 2. Buat link dan kampanye | Video final di `creatives\pilot1\final\` (tidak masuk git), Shopee Affiliate (Sub ID `metapilot1`), Ads Manager (paused) | Kampanye siap, belum jalan |
 | 3. Daftarkan ke Hermes | `ingest_cli meta`, `map-campaign`, `record-budget` | Kampanye dikenal Hermes |
 | 4. Definisikan pilot | `pilot.cli init …` | `control/pilot.json` |
 | 5. Approval + GO/NO-GO | `propose resume_campaign`, `approve`, `pilot.cli preflight` | Harus **GO** |
@@ -697,7 +698,7 @@ dan ada koneksi internet keluar untuk Telegram.
 | Data tidak tersimpan | Lupa `--commit` (dry-run) | Ulangi dengan `--commit` setelah hasil pratinjau benar |
 | `execute` selalu `blocked` | Meta write sengaja nonaktif | Normal. Ubah iklan manual di Ads Manager |
 | Banner kill switch merah padahal tidak pernah diaktifkan | File `control/kill_switch.json` belum ada (fail-closed) | `kill-switch release --actor … --reason … --commit` bila memang ingin melepas |
-| Revenue iklan nol / peringatan komisi tanpa tag | Link iklan tidak memakai Sub ID berawalan `meta` | Buat ulang link dengan Sub ID `meta_…`; untuk perbandingan pakai `--attribution product` |
+| Revenue iklan nol / peringatan komisi tanpa tag | Link iklan tidak memakai Sub ID berawalan `meta` | Buat ulang link dengan Sub ID berawalan `meta`, huruf dan angka saja (mis. `metapilot1`); untuk perbandingan pakai `--attribution product` |
 | Komisi/ROAS kampanye "—" | Kampanye belum dipetakan atau produk dipakai >1 kampanye | `map-campaign`, atau baca angka tingkat produk |
 | Komisi hari-hari terakhir kecil | Shopee mencatat terlambat | Impor ulang ekspor terbaru; perhatikan baris "Data terakhir" |
 | Nol kampanye dari Meta | Akun belum punya kampanye | Bukan error |
@@ -706,6 +707,7 @@ dan ada koneksi internet keluar untuk Telegram.
 | Approval tidak bisa disetujui | Lewat 24 jam (expired) atau aktor bukan manusia | Ajukan ulang; pakai nama orang sebagai `--actor` |
 | `preflight` NO-GO | Salah satu gerbang belum lulus | Baca kolom `detail` tiap pemeriksaan |
 | UI menolak dibuka (401/400) | Token akses salah atau host bukan 127.0.0.1 | Buka URL dari launcher terbaru; jangan pakai alamat lain |
+| Konfirmasi di UI: "Asal permintaan tidak dikenal" (403) | Versi UI sebelum 2026-12-13 membuat browser mengirim `Origin: null`, atau halaman dibuka lewat alamat lain | Perbarui kode dan start ulang UI; buka lewat URL dari launcher |
 | Job cron tidak mengirim pesan | Tidak ada alert/data (normal), scheduler mati, atau komputer mati | `hermes cron status`, `hermes cron runs` |
 
 ---
@@ -746,6 +748,8 @@ operator (refactor, tes) tidak perlu memperbarui dokumen ini.
 | 2026-12-12 | MCP terdaftar di Hermes Agent; job `daily-report` dan `alerts` terjadwal |
 | 2026-12-12 | Pemecahan masalah agent: login Nous, model gratis saat saldo kosong, konteks proyek di `SOUL.md` |
 | 2026-12-12 | Folder video final pilot `creatives\pilot1\final\` (diabaikan git) |
+| 2026-12-13 | Sub ID pilot hanya huruf dan angka (`metapilot1`), mengikuti aturan tag Shopee |
+| 2026-12-13 | UI: perbaikan konfirmasi ditolak "Asal permintaan tidak dikenal" (troubleshooting) |
 
 ---
 

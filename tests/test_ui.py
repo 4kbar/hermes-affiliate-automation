@@ -80,7 +80,7 @@ def session():
         db.add_all([
             AffiliateCommission(order_ref=f"A{index}", product_id=product.id, order_date=day,
                                 commission_status="Selesai", estimated_commission=Decimal("20000"),
-                                validated_commission=Decimal("20000"), sub_ids="meta_pilot1")
+                                validated_commission=Decimal("20000"), sub_ids="metapilot1")
             for index, day in enumerate((D1, D2, D3))
         ])
         db.add_all([
@@ -126,7 +126,7 @@ def client(app_backend: Backend, *, authed: bool = True) -> TestClient:
 
 def write_pilot(tmp_path: Path, **overrides) -> None:
     values = dict(
-        shop_product_id="900", meta_campaign_id="120001", sub_id="meta_pilot1",
+        shop_product_id="900", meta_campaign_id="120001", sub_id="metapilot1",
         daily_budget=Decimal("50000"), start_date=D1, planned_days=14,
         creative=Creative(source="own", reference="D:/videos/masker.mp4"), created_by="Akbar",
     )
@@ -197,7 +197,8 @@ def test_security_headers_and_no_api_docs(session, tmp_path):
     response = test_client.get("/")
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-frame-options"] == "DENY"
-    assert response.headers["referrer-policy"] == "no-referrer"
+    # no-referrer would make browsers post "Origin: null", which the guard refuses.
+    assert response.headers["referrer-policy"] == "same-origin"
     assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
     assert client(backend(session, tmp_path), authed=False).get("/").headers["x-frame-options"] == "DENY"
     for path in ("/docs", "/redoc", "/openapi.json"):

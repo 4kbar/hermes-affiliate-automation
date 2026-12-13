@@ -34,7 +34,7 @@ POLICY = ControlPolicy()
 
 def pilot(**overrides) -> PilotDefinition:
     values = dict(
-        shop_product_id="900", meta_campaign_id="120001", sub_id="meta_pilot1",
+        shop_product_id="900", meta_campaign_id="120001", sub_id="metapilot1",
         daily_budget=Decimal("50000"), start_date=START, planned_days=14,
         creative=Creative(source="own", reference="D:/videos/masker.mp4"), created_by="Akbar",
     )
@@ -79,6 +79,13 @@ def seed(db, *, spend=(), commissions=(), campaign_status="ACTIVE", budget="5000
 # -- definition ---------------------------------------------------------------
 
 
+def test_sub_id_must_be_alphanumeric_like_shopee_tags():
+    for bad in ("meta_pilot1", "meta-pilot1", "meta pilot1"):
+        problems = validate(pilot(sub_id=bad), ads_sub_id_prefix="meta", policy=POLICY)
+        assert any("only letters and digits" in p for p in problems), bad
+    assert validate(pilot(sub_id="metapilot1"), ads_sub_id_prefix="meta", policy=POLICY) == []
+
+
 def test_definition_validation_catches_policy_and_rights_problems():
     assert validate(pilot(), ads_sub_id_prefix="meta", policy=POLICY) == []
     problems = validate(
@@ -98,7 +105,7 @@ def test_definition_save_load_and_overwrite(tmp_path):
     path = tmp_path / "control" / "pilot.json"
     save(pilot(), path)
     loaded = load(path)
-    assert loaded.sub_id == "meta_pilot1" and loaded.daily_budget == Decimal("50000")
+    assert loaded.sub_id == "metapilot1" and loaded.daily_budget == Decimal("50000")
     assert loaded.end_date == date(2026, 12, 14)
     with pytest.raises(PilotDefinitionError, match="--force"):
         save(pilot(), path)
@@ -186,11 +193,11 @@ def test_preflight_account_cap_counts_other_active_campaigns(engine):
 def test_status_counts_only_exact_pilot_sub_id(engine):
     with Session(engine) as db:
         seed(db, spend=["40000", "45000"], commissions=[
-            (0, "30000", "Tertunda", "meta_pilot1", False),
-            (1, "20000", "Selesai", "META_PILOT1,adset2", True),
-            (1, "99000", "Selesai", "meta_pilot10", True),   # other campaign
+            (0, "30000", "Tertunda", "metapilot1", False),
+            (1, "20000", "Selesai", "METAPILOT1,adset2", True),
+            (1, "99000", "Selesai", "metapilot10", True),   # other campaign
             (1, "99000", "Selesai", None, True),             # organic
-            (1, "5000", "Dibatalkan", "meta_pilot1", False),
+            (1, "5000", "Dibatalkan", "metapilot1", False),
         ])
         result = analysis.pilot_status(db, pilot(), START + timedelta(days=1), caps=POLICY)
 
@@ -234,18 +241,18 @@ def _evaluate(engine, **seed_kwargs):
 
 def test_evaluate_stop_when_roas_below_one(engine):
     result = _evaluate(engine, spend=["40000"] * 5,
-                       commissions=[(0, "50000", "Selesai", "meta_pilot1", True)])
+                       commissions=[(0, "50000", "Selesai", "metapilot1", True)])
     assert result["verdict"] == "stop"
 
 
 def test_evaluate_waits_for_validation(engine):
     result = _evaluate(engine, spend=["40000"] * 7,
-                       commissions=[(day, "70000", "Tertunda", "meta_pilot1", False) for day in range(7)])
+                       commissions=[(day, "70000", "Tertunda", "metapilot1", False) for day in range(7)])
     assert result["verdict"] == "wait_for_validation"
 
 
 def test_evaluate_scale_up_needs_pause_test(engine):
-    commissions = [(day, "70000", "Selesai", "meta_pilot1", True) for day in range(7)]
+    commissions = [(day, "70000", "Selesai", "metapilot1", True) for day in range(7)]
     without = _evaluate(engine, spend=["40000"] * 7, commissions=commissions)
     assert without["verdict"] == "continue_testing"
     assert "Not yet: pause test recorded." in without["reasons"]
@@ -257,7 +264,7 @@ def test_evaluate_scale_up_candidate_but_cap_blocks_increase(tmp_path):
     try:
         with Session(engine) as db:
             seed(db, spend=["40000"] * 7, campaign_status="PAUSED",
-                 commissions=[(day, "70000", "Selesai", "meta_pilot1", True) for day in range(7)],
+                 commissions=[(day, "70000", "Selesai", "metapilot1", True) for day in range(7)],
                  approvals=[("pause_campaign", "blocked")])
             capped = analysis.evaluate(db, pilot(), START + timedelta(days=13), caps=POLICY)
             room = analysis.evaluate(db, pilot(daily_budget=Decimal("30000")), START + timedelta(days=13),
@@ -285,7 +292,7 @@ def settings(tmp_path, **overrides):
     return SimpleNamespace(**values)
 
 
-INIT = ["init", "--shop-product-id", "900", "--campaign-id", "120001", "--sub-id", "meta_pilot1",
+INIT = ["init", "--shop-product-id", "900", "--campaign-id", "120001", "--sub-id", "metapilot1",
         "--start-date", "2026-12-01", "--creative-source", "own", "--creative-ref", "D:/videos/a.mp4",
         "--actor", "Akbar"]
 
@@ -301,7 +308,7 @@ def test_cli_init_writes_definition_with_policy_budget(tmp_path, capsys):
 
 def test_cli_init_rejects_invalid_definition(tmp_path, capsys):
     argv = INIT[:]
-    argv[argv.index("meta_pilot1")] = "pilot1"
+    argv[argv.index("metapilot1")] = "pilot1"
     assert cli.main(argv, settings_obj=settings(tmp_path)) == 2
     assert "ads prefix" in capsys.readouterr().err
     assert not (tmp_path / "pilot.json").exists()
@@ -341,7 +348,7 @@ def test_cli_status_exit_code_on_stop_signal(tmp_path, monkeypatch, capsys, engi
 
 
 def test_pause_test_needs_both_approved_request_and_inactive_campaign():
-    commissions = [(day, "70000", "Selesai", "meta_pilot1", True) for day in range(7)]
+    commissions = [(day, "70000", "Selesai", "metapilot1", True) for day in range(7)]
     for status, approvals in (("PAUSED", []), ("ACTIVE", [("pause_campaign", "blocked")])):
         engine = create_engine("sqlite://")
         Base.metadata.create_all(engine)
@@ -360,7 +367,7 @@ def test_scale_up_needs_minimum_pilot_orders(engine):
     # Strong ROAS from only four orders is not enough evidence to scale.
     result = _evaluate(engine, spend=["40000"] * 7, campaign_status="PAUSED",
                        approvals=[("pause_campaign", "blocked")],
-                       commissions=[(day, "150000", "Selesai", "meta_pilot1", True) for day in range(4)])
+                       commissions=[(day, "150000", "Selesai", "metapilot1", True) for day in range(4)])
     assert result["summary"]["roas_validated"] >= Decimal("1.5")
     assert result["verdict"] == "continue_testing"
     assert "Not yet: ≥ 5 pilot orders." in result["reasons"]
@@ -379,7 +386,7 @@ def total_pilot(**overrides) -> PilotDefinition:
 def test_default_stop_roas_is_one_point_two(engine):
     # ROAS 1.1 makes a little money, but not enough for fees, tax and returns.
     with Session(engine) as db:
-        seed(db, spend=["50000"] * 3, commissions=[(day, "55000", "Selesai", "meta_pilot1", True) for day in range(3)])
+        seed(db, spend=["50000"] * 3, commissions=[(day, "55000", "Selesai", "metapilot1", True) for day in range(3)])
         as_of = START + timedelta(days=2)
         default = analysis.pilot_status(db, pilot(), as_of, caps=POLICY)
         relaxed = analysis.pilot_status(db, pilot(stop_roas=Decimal("1.0")), as_of, caps=POLICY)
@@ -393,7 +400,7 @@ def test_default_stop_roas_is_one_point_two(engine):
 
 def test_roas_stop_needs_three_spend_days(engine):
     with Session(engine) as db:
-        seed(db, spend=["0", "50000", "50000", "50000"], commissions=[(1, "10000", "Selesai", "meta_pilot1", True)])
+        seed(db, spend=["0", "50000", "50000", "50000"], commissions=[(1, "10000", "Selesai", "metapilot1", True)])
         early = analysis.pilot_status(db, pilot(min_spend_before_stop=Decimal("100000")),
                                       START + timedelta(days=2), caps=POLICY)
         later = analysis.pilot_status(db, pilot(min_spend_before_stop=Decimal("100000")),
@@ -404,7 +411,7 @@ def test_roas_stop_needs_three_spend_days(engine):
 
 def test_evaluate_uses_pilot_stop_roas(engine):
     with Session(engine) as db:
-        seed(db, spend=["40000"] * 5, commissions=[(day, "44000", "Selesai", "meta_pilot1", True) for day in range(5)])
+        seed(db, spend=["40000"] * 5, commissions=[(day, "44000", "Selesai", "metapilot1", True) for day in range(5)])
         as_of = START + timedelta(days=13)
         default = analysis.evaluate(db, pilot(), as_of, caps=POLICY)
         relaxed = analysis.evaluate(db, pilot(stop_roas=Decimal("1.0")), as_of, caps=POLICY)
@@ -415,7 +422,7 @@ def test_evaluate_uses_pilot_stop_roas(engine):
 def test_total_budget_tolerates_uneven_days_but_not_the_total(engine):
     with Session(engine) as db:
         seed(db, spend=["80000", "30000", "90000"],
-             commissions=[(day, "80000", "Selesai", "meta_pilot1", True) for day in range(3)])
+             commissions=[(day, "80000", "Selesai", "metapilot1", True) for day in range(3)])
         lifetime = analysis.pilot_status(db, total_pilot(), START + timedelta(days=2), caps=POLICY)
         daily = analysis.pilot_status(db, pilot(planned_days=7), START + timedelta(days=2), caps=POLICY)
         small = analysis.pilot_status(db, total_pilot(total_budget=Decimal("175000"), daily_budget=Decimal("25000")),
@@ -435,7 +442,7 @@ def test_evaluate_total_mode_gates_and_next_budget(engine):
         # Day 1 is above the policy cap: fine for a lifetime budget whose total holds.
         seed(db, spend=["60000", "20000"] + ["40000"] * 5, campaign_status="PAUSED",
              approvals=[("pause_campaign", "blocked")],
-             commissions=[(day, "70000", "Selesai", "meta_pilot1", True) for day in range(7)])
+             commissions=[(day, "70000", "Selesai", "metapilot1", True) for day in range(7)])
         definition = total_pilot(total_budget=Decimal("280000"), daily_budget=Decimal("40000"))
         result = analysis.evaluate(db, definition, START + timedelta(days=13), caps=POLICY)
     assert result["verdict"] == "scale_up_candidate"

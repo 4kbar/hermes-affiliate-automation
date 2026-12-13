@@ -98,7 +98,7 @@ semua hal berikut dibuktikan:
 - UI lokal (`spec/SPEC-local-ui-v1.md`): selesai (Ringkasan, Kampanye,
   Approval, Budget, Kill switch) lewat `scripts/hermes_ui.py`. Halaman
   Kampanye menunggu data spend Meta dari pilot.
-- Catatan verifikasi terakhir: `411 passed, 3 skipped` (2026-12-12); tes
+- Catatan verifikasi terakhir: `412 passed, 3 skipped` (2026-12-13); tes
   menggunakan mock/fixture dan tidak seharusnya membutuhkan akses ke Meta atau
   database nyata.
 

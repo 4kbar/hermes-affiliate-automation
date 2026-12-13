@@ -12,7 +12,11 @@ dan bukti tes sebelum implementasi.
 
 ## Laporan Progres
 
-Diperbarui setiap kali kode selesai diubah. 2026-12-12, Tahap 1
+Diperbarui setiap kali kode selesai diubah. 2026-12-13: UI lokal memakai
+`Referrer-Policy: same-origin` supaya formulir konfirmasi tidak ditolak
+"Asal permintaan tidak dikenal"; nilai tidak berubah. Juga 2026-12-13: `pilot init` hanya
+menerima Sub ID huruf dan angka (Shopee menolak `_` dan `-`); contoh menjadi
+`metapilot1`. Nilai tidak berubah. 2026-12-12, Tahap 1
 [COMPLETION_PLAN](COMPLETION_PLAN.md): MCP server terdaftar di Hermes Agent
 lewat launcher `scripts/hermes_mcp_server.py` (8 tool, koneksi teruji, panggilan
 tool nyata ke staging tercatat di log); job `hermes-daily-report` (08:00) dan

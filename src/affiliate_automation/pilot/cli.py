@@ -68,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     init = commands.add_parser("init", help="write the pilot definition (local file only)")
     init.add_argument("--shop-product-id", required=True)
     init.add_argument("--campaign-id", required=True, help="numeric Meta campaign ID")
-    init.add_argument("--sub-id", required=True, help="Shopee Sub ID used in the ad link, e.g. meta_pilot1")
+    init.add_argument("--sub-id", required=True, help="Shopee Sub ID used in the ad link, e.g. metapilot1")
     init.add_argument("--start-date", required=True, type=_iso_date)
     init.add_argument("--planned-days", type=int, default=14)
     budget = init.add_mutually_exclusive_group()

@@ -67,7 +67,9 @@ rugi di iklan berbayar.
 ## 2. Buat link afiliasi bertag dan kampanye (di luar Hermes)
 
 1. Di Shopee Affiliate, buat link untuk produk terpilih dan isi **Sub ID 1**
-   dengan tag pilot, misalnya `meta_pilot1`. Awalannya wajib `meta`.
+   ("Tag ke 1") dengan tag pilot, misalnya `metapilot1`. Awalannya wajib `meta`,
+   dan Shopee hanya menerima huruf dan angka (tanpa `_`, `-`, atau spasi). Tag
+   ke 2–5 boleh dikosongkan.
 2. Di Ads Manager, buat kampanye dengan link bertag tadi dan simpan dalam
    keadaan **paused**. Pilih salah satu:
    - budget harian **≤ Rp50.000**, atau
@@ -89,7 +91,7 @@ Pratinjau → Konfirmasi.
 ## 3. Definisikan pilot
 
 ```powershell
-pilot.cli init --shop-product-id <ID produk> --campaign-id <ID kampanye> --sub-id meta_pilot1 `
+pilot.cli init --shop-product-id <ID produk> --campaign-id <ID kampanye> --sub-id metapilot1 `
   --start-date <YYYY-MM-DD> --creative-source own --creative-ref "<lokasi video / bukti lisensi>" --actor <nama>
 ```
 
@@ -113,7 +115,7 @@ Definisi pilot disimpan di `control/pilot.json` (diabaikan git).
 ## 4. Persetujuan dan GO/NO-GO
 
 ```powershell
-services.ads_control.cli propose --action resume_campaign --campaign-id <ID> --reason "Mulai pilot meta_pilot1" --commit
+services.ads_control.cli propose --action resume_campaign --campaign-id <ID> --reason "Mulai pilot metapilot1" --commit
 services.ads_control.cli approve --id <request id> --actor <nama> --commit
 pilot.cli preflight
 ```

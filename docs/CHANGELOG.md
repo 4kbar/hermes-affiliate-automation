@@ -1,5 +1,21 @@
 # Catatan Perubahan
 
+## 2026-12-13 — Tombol konfirmasi UI ditolak "Asal permintaan tidak dikenal"
+
+- UI mengirim `Referrer-Policy: no-referrer`; dengan kebijakan itu browser
+  mengirim `Origin: null` pada setiap formulir, sehingga semua konfirmasi
+  (approval, budget, kill switch) ditolak 403. Kebijakan diganti
+  `same-origin`: origin terkirim untuk UI sendiri, situs lain tetap tidak
+  menerima referrer. Pemeriksaan origin tidak dilonggarkan. Tes header
+  diperbarui. Seluruh suite: 412 lulus, 3 dilewati.
+
+## 2026-12-13 — Sub ID pilot mengikuti aturan tag Shopee
+
+- Shopee Affiliate hanya menerima huruf dan angka di tag link. `pilot init`
+  kini menolak Sub ID dengan `_`, `-`, atau spasi, karena Sub ID seperti itu
+  tidak pernah cocok dengan data komisi. Contoh di dokumen dan tes menjadi
+  `metapilot1`. Seluruh suite: 412 lulus, 3 dilewati.
+
 ## 2026-12-12 — Tahap 1: integrasi Hermes Agent
 
 - `scripts/hermes_mcp_server.py`: launcher MCP yang pindah ke root proyek dan

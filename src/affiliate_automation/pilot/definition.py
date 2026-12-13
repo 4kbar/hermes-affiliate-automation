@@ -20,7 +20,8 @@ DEFAULT_STOP_ROAS = Decimal("1.2")
 MIN_STOP_ROAS, MAX_STOP_ROAS = Decimal("1.0"), Decimal("1.5")
 # Without an explicit value the ROAS stop waits for three average days of spend.
 DEFAULT_MIN_SPEND_DAYS_BEFORE_STOP = 3
-_SUB_ID = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
+# Shopee Affiliate accepts only letters and digits in link tags.
+_SUB_ID = re.compile(r"^[A-Za-z0-9]{1,50}$")
 _DIGITS = re.compile(r"^\d{1,32}$")
 
 
@@ -97,7 +98,7 @@ def validate(definition: PilotDefinition, *, ads_sub_id_prefix: str, policy) -> 
     if not _DIGITS.match(definition.meta_campaign_id or ""):
         problems.append("meta_campaign_id must be the numeric Meta campaign ID.")
     if not _SUB_ID.match(definition.sub_id or ""):
-        problems.append("sub_id may use letters, digits, '_' and '-' (max 50).")
+        problems.append("sub_id may use only letters and digits, as Shopee requires (max 50).")
     elif not definition.sub_id.lower().startswith(ads_sub_id_prefix.strip().lower()):
         problems.append(f"sub_id must start with the ads prefix '{ads_sub_id_prefix}'.")
     if definition.budget_mode not in BUDGET_MODES:

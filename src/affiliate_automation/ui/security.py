@@ -23,7 +23,10 @@ SECURITY_HEADERS = {
     "Cache-Control": "no-store",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # "same-origin", not "no-referrer": under no-referrer browsers send
+    # "Origin: null" on form posts, which the origin check rightly refuses.
+    # Cross-origin requests still get no referrer at all.
+    "Referrer-Policy": "same-origin",
     "Content-Security-Policy": (
         "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
         "img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
