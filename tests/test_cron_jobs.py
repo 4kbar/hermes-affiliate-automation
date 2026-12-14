@@ -71,18 +71,23 @@ def test_real_failures_exit_non_zero(monkeypatch, capsys):
     assert cron_jobs.main(["daily-report"], today=TODAY) == 1
 
 
-def test_meta_ingest_commits_then_reports_alerts(monkeypatch, capsys):
-    ingest_calls = []
+def test_meta_ingest_commits_and_stays_silent_on_success(monkeypatch, capsys):
+    ingest_calls, report_calls = [], []
     monkeypatch.setattr(ingest_cli, "main", fake_main(
         out=json.dumps({"result": {"campaigns": 1, "performance_rows": 7}}), calls=ingest_calls))
-    monkeypatch.setattr(reporting_cli, "main", fake_main(out="Hermes — 1 alert"))
+    monkeypatch.setattr(reporting_cli, "main", fake_main(out="Hermes — 1 alert", calls=report_calls))
     assert cron_jobs.main(["meta-ingest"], today=TODAY) == 0
     assert ingest_calls[0][0] == ["meta", "--commit"]
-    assert capsys.readouterr().out == "Hermes — 1 alert\n"
-
-    monkeypatch.setattr(ingest_cli, "main", fake_main(out=json.dumps({"result": {"campaigns": 0}})))
-    assert cron_jobs.main(["meta-ingest"], today=TODAY) == 0
     assert capsys.readouterr().out == ""
+    assert report_calls == []  # alerts come only from the alerts job
+
+
+def test_meta_ingest_failure_exits_non_zero(monkeypatch, capsys):
+    monkeypatch.setattr(ingest_cli, "main", fake_main(
+        code=1, err="Meta access token is invalid or expired. Refresh it locally."))
+    assert cron_jobs.main(["meta-ingest"], today=TODAY) == 1
+    captured = capsys.readouterr()
+    assert captured.out == "" and "Ingestion Meta gagal" in captured.err and "token" in captured.err
 
 
 def test_approval_expiry_reports_only_when_something_expired(monkeypatch, capsys):

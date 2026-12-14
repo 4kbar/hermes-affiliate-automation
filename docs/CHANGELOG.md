@@ -1,5 +1,15 @@
 # Catatan Perubahan
 
+## 2026-12-14 — Job cron `meta-ingest` tidak lagi mengulang alert
+
+- `meta-ingest` kini diam bila ingestion berhasil dan keluar non-zero (Hermes
+  mengirim notifikasi kegagalan) bila gagal. Alert hanya dikirim oleh job
+  `alerts` pukul 19:30. Sebelumnya setiap ingestion (07:00, 13:00, 19:00) ikut
+  mengirim alert yang sama, sehingga Telegram menerima pesan identik sampai
+  empat kali sehari, atau dua kali berturut-turut saat catch-up.
+- Tes cron diperbarui: ingest sukses tidak memanggil laporan alert; ingest
+  gagal keluar 1 dengan pesan aman.
+
 ## 2026-12-13 — Tombol konfirmasi UI ditolak "Asal permintaan tidak dikenal"
 
 - UI mengirim `Referrer-Policy: no-referrer`; dengan kebijakan itu browser

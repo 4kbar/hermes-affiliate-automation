@@ -1,4 +1,4 @@
-"""Hermes cron launcher: meta-ingest. Ingestion Meta ke staging (MENULIS staging) lalu alert.
+"""Hermes cron launcher: meta-ingest. Ingestion Meta ke staging (MENULIS staging); diam bila berhasil.
 
 Tahap: pilot — daftarkan hanya setelah pilot dimulai dan dengan persetujuan terpisah.
 

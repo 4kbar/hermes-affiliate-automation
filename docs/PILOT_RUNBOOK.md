@@ -213,7 +213,7 @@ gagal hanya kalau job itu sendiri error.
 | --- | --- | --- | --- |
 | Sekarang | `weekly-report` | Senin 08:00 | Tidak |
 | Opsional | `daily-report`, `alerts` | 08:00 / sesuai kebutuhan | Tidak |
-| Pilot | `meta-ingest` (lalu alert) | 07:00, 13:00, 19:00 | Ya, staging |
+| Pilot | `meta-ingest` (diam bila berhasil; kirim pesan hanya saat gagal) | 07:00, 13:00, 19:00 | Ya, staging |
 | Pilot | `pilot-status` | 08:30 | Tidak |
 | Pilot | `approval-expiry` | 00:30 | Ya, staging |
 

@@ -650,7 +650,7 @@ Job dijalankan scheduler Hermes Agent (mode `--no-agent`) lewat launcher
 | Sekarang | `daily-report` | Setiap hari 08:00 | Tidak | **Terdaftar** 2026-12-12, kirim ke Telegram |
 | Sekarang | `alerts` | Setiap hari 19:30 | Tidak | **Terdaftar** 2026-12-12, diam bila tidak ada alert |
 | Opsional | profit digest | sesuai kebutuhan | Tidak | Belum terdaftar |
-| Pilot | `meta-ingest` | 07:00, 13:00, 19:00 | Ya, staging | Daftarkan saat pilot mulai |
+| Pilot | `meta-ingest` | 07:00, 13:00, 19:00 | Ya, staging | **Terdaftar**; diam bila berhasil, pesan hanya saat gagal |
 | Pilot | `pilot-status` | 08:30 | Tidak | Daftarkan saat pilot mulai |
 | Pilot | `approval-expiry` | 00:30 | Ya, staging | Daftarkan saat pilot mulai |
 

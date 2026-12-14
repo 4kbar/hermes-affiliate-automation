@@ -12,7 +12,10 @@ dan bukti tes sebelum implementasi.
 
 ## Laporan Progres
 
-Diperbarui setiap kali kode selesai diubah. 2026-12-13: UI lokal memakai
+Diperbarui setiap kali kode selesai diubah. 2026-12-14: job cron `meta-ingest`
+diam bila berhasil dan hanya mengirim pesan saat gagal; alert cukup dari job
+`alerts` (sebelumnya alert yang sama terkirim sampai empat kali sehari). Nilai
+tidak berubah. 2026-12-13: UI lokal memakai
 `Referrer-Policy: same-origin` supaya formulir konfirmasi tidak ditolak
 "Asal permintaan tidak dikenal"; nilai tidak berubah. Juga 2026-12-13: `pilot init` hanya
 menerima Sub ID huruf dan angka (Shopee menolak `_` dan `-`); contoh menjadi

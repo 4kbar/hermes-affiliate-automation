@@ -15,7 +15,7 @@ Jobs, grouped by rollout stage (see docs/PILOT_RUNBOOK.md):
   now    daily-report      daily KPI report (read-only)
   now    alerts            alerts for yesterday and today; silent when none (read-only)
   pilot  pilot-status      pilot day N status and stop advice; silent before the pilot (read-only)
-  pilot  meta-ingest       Meta campaigns + insights into staging (WRITES staging), then alerts
+  pilot  meta-ingest       Meta campaigns + insights into staging (WRITES staging); silent on success
   pilot  approval-expiry   expire overdue approval requests (WRITES staging); silent when none
 
 Nothing here can change Meta ads: ingestion uses the read-only Meta client and
@@ -88,14 +88,16 @@ def _pilot_status(today: date) -> str:
 
 
 def _meta_ingest(today: date) -> str:
+    """Silent on success; a failure exits non-zero so Hermes sends its notice.
+
+    Alerts are left to the ``alerts`` job: repeating them after each of the
+    three daily ingestions sent the same message up to four times a day.
+    """
     from src.affiliate_automation.services import ingest_cli
 
-    code, out, err = _call(ingest_cli.main, ["meta", "--commit"])
+    code, _out, err = _call(ingest_cli.main, ["meta", "--commit"])
     _require_ok(code, err, "Ingestion Meta")
-    result = json.loads(out).get("result", {})
-    if result.get("campaigns", 0) == 0:
-        return ""  # nothing to report before the pilot campaign exists
-    return _alerts(today)
+    return ""
 
 
 def _approval_expiry(today: date) -> str:
